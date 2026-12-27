@@ -123,6 +123,14 @@
 - [x] Audit `npm audit` (documented upstream `react-router-dom` v6→v7 advisories with CSR mitigation) and verify all Python package versions/licenses in `THIRD_PARTY_LICENSES.md` (`AGPL-3.0-or-later`)
 - [x] Add `backend/tests/test_phase5_security.py` (14 security tests) & verify `ruff` (0 errors), frontend `tsc` + `build` (`7.37s`), live security-header probe, and targeted re-run (`18/18` passed after race fix; `62/63` prior full run + fix)
 - [x] Create `SECURITY_REPORT.md`
+
+### 5.1 — Final Security Closure
+- [x] Upgrade `react-router-dom` `6.28.1` → `7.18.8` (**`npm audit`: `0 vulnerabilities`**, frontend build `5.28s`)
+- [x] Install `pip-audit` inside `backend/.venv` only and run full Python CVE scan (`195 → 1` unpatched upstream advisory!)
+- [x] Upgrade `pillow` (`13.0.0`), `pypdf` (`7.4.2`), `pip` (`26.3.1`), `pytest` (`9.2.0`); update `backend/requirements.txt` & `THIRD_PARTY_LICENSES.md`
+- [x] Document remaining unpatched `pillow 13.0.0` `CVE-2026-137940` (`PIL.ImageMath` only — zero usage in DocMorph)
+- [x] Add `TrustedHostMiddleware` (`127.0.0.1`, `localhost`, `testserver`, configurable via `DOCMORPH_ALLOWED_HOSTS`) & Host/CORS tests
+- [x] Verify full single-run **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`5.28s`), and live Host/CORS/proxy checks
 - [ ] **STOP and wait for user approval before Phase 6**
 
 ## Phase 6 — Final Documentation & GitHub Prep (Pending Approval)

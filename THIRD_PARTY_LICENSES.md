@@ -3,7 +3,7 @@
 DocMorph is licensed under **`AGPL-3.0-or-later`** (subject to final verification in Phase 5).
 This document tracks every direct dependency and optional external binary, its license, and copyleft obligations.
 
-> Exact installed Python versions and license metadata verified via `importlib.metadata` in Phase 5 (`2026-12-27`). `pip-audit` is not installed in this environment.
+> Exact installed Python versions and license metadata verified via `importlib.metadata` and audited via `pip-audit` in Phase 5.1 (`2026-12-27`).
 
 ## Backend Python Dependencies (`backend/requirements.txt`)
 
@@ -15,8 +15,8 @@ This document tracks every direct dependency and optional external binary, its l
 | `pydantic-settings` | `2.16.4` | MIT | Environment config | Permissive |
 | `python-multipart` | `0.0.37` | Apache-2.0 | Multipart upload parsing | Permissive |
 | `pymupdf` (`fitz`) | `1.28.2` | **AGPL-3.0** (dual commercial) | PDF parsing, text extraction, redaction, rendering | **Strong copyleft** — drives DocMorph's AGPL-3.0-or-later license |
-| `pypdf` | `5.9.0` | BSD-3-Clause | PDF structure, merge/split/metadata | Permissive |
-| `pillow` | `11.3.0` | MIT-CMU (HPND) | Image processing & preprocessing | Permissive |
+| `pypdf` | `7.4.2` | BSD-3-Clause | PDF structure metadata (upgraded from `5.9.0`) | Permissive |
+| `pillow` | `13.0.0` | MIT-CMU (HPND) | Image processing & preprocessing (upgraded from `11.3.0`) | Permissive |
 | `python-docx` | `1.2.0` | MIT | DOCX reading/writing | Permissive |
 | `reportlab` | `4.5.1` | BSD-3-Clause | PDF generation (TXT→PDF, watermarks) | Permissive |
 | `pytesseract` | `0.3.13` | Apache-2.0 | Python wrapper for Tesseract CLI | Permissive |
@@ -28,7 +28,7 @@ This document tracks every direct dependency and optional external binary, its l
 | `fire` | `0.7.1` | Apache-2.0 | Transitive dependency of `pdf2docx` | Permissive |
 | `termcolor` | `3.4.0` | MIT | Transitive dependency of `fire` | Permissive |
 | `certifi` | `2026.11.20` | MPL-2.0 | Transitive TLS CA bundle | File-level copyleft |
-| `pytest` *(dev)* | `8.4.2` | MIT | Automated testing | Dev-only |
+| `pytest` *(dev)* | `9.2.0` | MIT | Automated testing (upgraded from `8.4.2`) | Dev-only |
 | `httpx` *(dev)* | `0.29.0` | BSD-3-Clause | FastAPI TestClient transport | Dev-only |
 | `ruff` *(dev)* | `0.17.8` | MIT | Linting & formatting | Dev-only |
 

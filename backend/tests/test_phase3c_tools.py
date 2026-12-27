@@ -68,7 +68,7 @@ def _make_noisy_image(size: tuple[int, int] = (1200, 900)) -> bytes:
 
     rng = np.random.default_rng(42)
     arr = rng.integers(0, 255, size=(size[1], size[0], 3), dtype=np.uint8)
-    im = Image.fromarray(arr, mode="RGB")
+    im = Image.fromarray(arr)
     buf = io.BytesIO()
     im.save(buf, format="PNG")
     return buf.getvalue()

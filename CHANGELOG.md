@@ -5,6 +5,14 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-27 (Phase 5.1 — Final Security Closure)
+
+### Security
+- Upgraded `react-router-dom` from `6.28.1` to `7.18.8` (**`npm audit`: `0 vulnerabilities`**).
+- Installed `pip-audit` inside `backend/.venv` only and upgraded vulnerable Python packages: `pillow` `11.3.0 → 13.0.0`, `pypdf` `5.9.0 → 7.4.2`, `pip` `25.0.1 → 26.3.1`, and `pytest` `8.4.2 → 9.2.0` (`195 → 1` unpatched upstream advisory `CVE-2026-137940` in `PIL.ImageMath`, unused by DocMorph).
+- Added `TrustedHostMiddleware` (`DOCMORPH_ALLOWED_HOSTS`, defaulting to `127.0.0.1,localhost,testserver`) to prevent DNS rebinding against local FastAPI.
+- Verified full single-run backend `pytest` (`65/65` passed, `76.71s`), `ruff` (0 errors), frontend `tsc --noEmit && vite build` (`5.28s`), and live Host/CORS/proxy checks.
+
 ## [0.5.0] - 2026-12-27 (Phase 5 — Security, Privacy & Quality Assurance)
 
 ### Security

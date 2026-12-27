@@ -106,3 +106,20 @@ def test_cross_session_document_access_blocked(client: TestClient) -> None:
     assert res_info.status_code == 403
     res_del = client.delete(f"/api/v1/documents/{doc['document_id']}")
     assert res_del.status_code == 403
+
+
+def test_untrusted_host_header_rejected(client: TestClient) -> None:
+    res = client.get("/api/v1/health", headers={"Host": "evil.example.com"})
+    assert res.status_code == 400
+
+
+def test_disallowed_cors_origin_not_reflected(client: TestClient) -> None:
+    res = client.options(
+        "/api/v1/health",
+        headers={
+            "Origin": "https://attacker.example.com",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert res.headers.get("access-control-allow-origin") != "https://attacker.example.com"
+    assert res.headers.get("access-control-allow-origin") != "*"

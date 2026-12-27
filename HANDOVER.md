@@ -3,10 +3,10 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 5 — Security, Privacy & Quality Assurance (**Complete & Verified**; paused for user approval before Phase 6)
+- **Phase:** Phase 5.1 — Final Security Closure (**Phase 5 Fully Closed — 65/65 pytest green, npm audit 0 vulns, pip-audit 1 unpatched upstream non-reachable**; paused for user approval before Phase 6)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 5 milestone commit (see `git log -1`)
+- **Last verified commit:** Phase 5.1 milestone commit (see `git log -1`)
 - **Reports:** `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.

@@ -31,8 +31,9 @@ class Settings(BaseSettings):
     debug: bool = False
     api_prefix: str = "/api/v1"
 
-    # CORS (comma-separated string or list)
+    # CORS & Host validation (comma-separated string)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed_hosts: str = "127.0.0.1,localhost,testserver"
 
     # Target processing & upload limits (explicit binary byte definitions)
     max_file_size_bytes: int = 500 * 1024 * 1024  # 500 MiB
@@ -73,6 +74,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def allowed_host_list(self) -> list[str]:
+        return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
 
     @property
     def runtime_root(self) -> Path:
