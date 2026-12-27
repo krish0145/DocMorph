@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 2 Stabilization Milestone completed)_
+_Last updated: 2026-12-27 (Phase 3A completed — awaiting LibreOffice admin install & Phase 3B approval)_
 
 ## Current Phase
-- **Phase 2 Stabilization** (Completed & Verified — awaiting user approval for Phase 3 & Universal Document Format expansion)
-- **Next milestone:** Request user approval for Phase 3 plan (`docs/PHASE3_PLAN.md`) and permission to install Tesseract OCR & LibreOffice.
+- **Phase 3A — Dependency Setup & Centralized Format Manager** (Completed & Verified)
+- **Next milestone:** Wait for user to complete LibreOffice MSI admin install (already downloaded & SHA-256 verified) and approve **Phase 3B**.
 
 ## Feature Status Matrix (Honest)
 | # | Feature | Phase | Backend | Frontend | Verified |
@@ -25,9 +25,11 @@ _Last updated: 2026-12-27 (Phase 2 Stabilization Milestone completed)_
 ## External Optional Dependencies
 | Dependency | Status | Required For |
 | :--- | :--- | :--- |
-| Tesseract OCR | Not installed (ask user in Phase 3) | Extract Text Mode B, OCR Scanner, scanned PDF OCR |
-| LibreOffice | Not installed (ask user in Phase 3) | DOCX -> PDF conversion |
-| Ghostscript | Not installed (optional) | Optional advanced PDF compression engine |
+| Tesseract OCR | **Installed & verified** (`5.4.0.20240606`; `eng`, `osd` — `hin`/`guj` not bundled in default installer) | Extract Text Mode B, OCR Scanner, scanned PDF OCR |
+| LibreOffice | **MSI downloaded & SHA-256 verified** (`26.8.4.1`; blocked on UAC admin privilege for silent MSI install) | DOCX/DOC preview & conversion, legacy `.doc` support |
+| Ghostscript | Not installed (kept optional per user decision) | Optional advanced PDF compression engine |
+| `pdf2docx` | **Installed & verified** (`0.5.13` in `backend/.venv`) | `PDF -> DOCX` conversion |
+| `opencv-python-headless` | **Installed & verified** (`5.1.0.95` in `backend/.venv`) | Image preprocessing & authorized OCR-assisted editing |
 
 ## Licensing
 - `LICENSE` now contains the complete verbatim GNU Affero General Public License v3 (`AGPL-3.0-or-later`) text with DocMorph copyright notice.

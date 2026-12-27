@@ -6,6 +6,7 @@ import time
 
 from fastapi import APIRouter, Request
 
+from app.core.format_manager import build_compatibility_matrix
 from app.schemas.common import (
     CapabilitiesResponse,
     HealthResponse,
@@ -104,6 +105,7 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
         ),
         dependencies=deps,
         tools=_build_tool_catalog(deps),
+        compatibility=build_compatibility_matrix(settings),
         notes=[
             "Phase 2 core document tools active (6 tools live; 6 Phase 3 tools planned).",
             "Extract Text Mode B (Text + OCR) stays disabled until Tesseract OCR is installed.",

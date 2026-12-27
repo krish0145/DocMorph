@@ -20,7 +20,12 @@ This document tracks every direct dependency and optional external binary, its l
 | `python-docx` | MIT | DOCX reading/writing | Permissive |
 | `reportlab` | BSD-3-Clause | PDF generation (TXT→PDF, watermarks) | Permissive |
 | `pytesseract` | Apache-2.0 | Python wrapper for Tesseract CLI | Permissive |
-| `pdf2docx` *(verified in Phase 1)* | MIT | PDF→DOCX conversion (uses PyMuPDF) | Inherits PyMuPDF AGPL-3.0 at distribution |
+| `pdf2docx` | MIT | PDF→DOCX conversion (`0.5.13`, verified with PyMuPDF `1.28.2`) | Inherits PyMuPDF AGPL-3.0 at distribution |
+| `opencv-python-headless` | Apache-2.0 | Optional OCR preprocessing & image region editing (`5.1.0.95`) | Permissive |
+| `numpy` | BSD-3-Clause | Numerical array backend for OpenCV/pdf2docx (`2.5.5`) | Permissive |
+| `fonttools` | MIT | Font metrics dependency of `pdf2docx` (`4.69.1`) | Permissive |
+| `fire` | Apache-2.0 | Transitive dependency of `pdf2docx` (`0.7.1`) | Permissive |
+| `termcolor` | MIT | Transitive dependency of `fire` (`3.4.0`) | Permissive |
 | `pytest` *(dev)* | MIT | Automated testing | Dev-only |
 | `httpx` *(dev)* | BSD-3-Clause | FastAPI TestClient transport | Dev-only |
 | `ruff` *(dev)* | MIT | Linting & formatting | Dev-only |
@@ -29,9 +34,9 @@ This document tracks every direct dependency and optional external binary, its l
 
 | Binary | License | Status on Dev Machine | Notes |
 | :--- | :--- | :--- | :--- |
-| Tesseract OCR | Apache-2.0 | Not installed yet | Invoked as subprocess (`shell=False`) |
-| LibreOffice (`soffice`) | MPL-2.0 | Not installed yet | Invoked as subprocess (`shell=False`) with isolated profile |
-| Ghostscript (`gs`/`gswin64c`) | **AGPL-3.0** (dual commercial) | Not installed yet (optional) | Compatible with AGPL-3.0-or-later |
+| Tesseract OCR | Apache-2.0 | **Installed** (`5.4.0.20240606`; `eng`, `osd`) | Invoked as subprocess (`shell=False`) |
+| LibreOffice (`soffice`) | MPL-2.0 | MSI downloaded & SHA-256 verified (needs user admin install) | Invoked as subprocess (`shell=False`) with isolated profile |
+| Ghostscript (`gs`/`gswin64c`) | **AGPL-3.0** (dual commercial) | Not installed (kept optional per user decision) | Compatible with AGPL-3.0-or-later |
 
 ## Frontend JavaScript Dependencies (`frontend/package.json`)
 

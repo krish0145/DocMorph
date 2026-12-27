@@ -3,12 +3,12 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 2 Stabilization (**Complete & Verified**; paused awaiting user approval for Phase 3)
+- **Phase:** Phase 3A — Dependency Setup & Centralized Format Manager (**Complete & Verified**; paused awaiting LibreOffice admin install + user approval for Phase 3B)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 2 stabilization milestone commit (see `git log -1`)
-- **Live tools (6):** Smart Replace (PDF + full OOXML DOCX), Extract Text (Modes A & C), Live Document Preview (PDF), Remove Pages (PDF), Merge PDF, Split PDF.
-- **Phase 3 roadmap:** See `docs/PHASE3_PLAN.md` for Sections B/C/D and the Universal Document Format compatibility matrix (PDF, DOCX, DOC, TXT, MD, images).
+- **Last verified commit:** Phase 3A milestone commit (see `git log -1`)
+- **Installed in 3A:** Tesseract OCR `5.4.0.20240606` (`eng`, `osd`), `pdf2docx 0.5.13`, `opencv-python-headless 5.1.0.95`, `numpy 2.5.5`. Ghostscript kept uninstalled.
+- **Pending user action:** Run admin install for already-downloaded & SHA-256-verified LibreOffice MSI at `%TEMP%\LibreOffice_26.8.4_Win_x86-64.msi`.
 
 ## Quick Resume Instructions for Any Future Agent
 1. Read `AGENTS.md`, `PROJECT_STATUS.md`, and `TASKS.md` (do not re-audit the whole repo blindly).

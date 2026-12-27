@@ -5,6 +5,16 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-alpha.1] - 2026-12-27 (Phase 3A — Dependencies & Format Manager)
+
+### Added
+- Installed & functionally verified **Tesseract OCR `5.4.0.20240606`** (`eng`, `osd`), **`pdf2docx 0.5.13`**, **`opencv-python-headless 5.1.0.95`**, and **`numpy 2.5.5`**. Kept Ghostscript optional/uninstalled.
+- Downloaded & SHA-256 verified official **LibreOffice `26.8.4.1`** MSI (`ee44cbdb...`); silent install blocked on non-elevated shell (ready for 1-click admin install).
+- Implemented centralized `backend/app/core/format_manager.py` covering `.pdf`, `.docx`, `.doc` (OLE2), `.txt`, `.md`, and image formats with native/converted rules, dependency gating, and isolated headless LibreOffice conversion helper.
+- Extended `security.py` and `upload_manager.py` for legacy `.doc` (OLE2 magic bytes) and `.md` validation.
+- Exposed live `compatibility` matrix in `GET /api/v1/capabilities`.
+- Added `backend/tests/test_format_manager.py` (`20/20` tests passing, `ruff`: 0 errors).
+
 ## [0.2.1] - 2026-12-27 (Phase 2 Stabilization)
 
 ### Fixed

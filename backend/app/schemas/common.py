@@ -55,4 +55,5 @@ class CapabilitiesResponse(BaseModel):
     limits: LimitsSchema
     dependencies: dict[str, Any]
     tools: list[ToolCapability]
+    compatibility: dict[str, Any] = Field(default_factory=dict)
     notes: list[str]

@@ -92,6 +92,8 @@ def detect_dependencies(settings: Settings) -> dict[str, Any]:
         "reportlab": _package_version("reportlab"),
         "pytesseract": _package_version("pytesseract"),
         "pdf2docx": _package_version("pdf2docx"),
+        "opencv_python_headless": _package_version("opencv-python-headless"),
+        "numpy": _package_version("numpy"),
     }
 
     return {

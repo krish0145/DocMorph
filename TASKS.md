@@ -30,15 +30,23 @@
 - [x] Draft `docs/PHASE3_PLAN.md` (OCR-assisted image text editing, DOCX Live Preview, DOCX Remove Pages, Universal Document Format matrix)
 - [ ] **STOP and wait for user approval before Phase 3**
 
-## Phase 3 — Advanced Tools (Pending Approval; ask before installing Tesseract & LibreOffice)
-- [ ] Request permission for Tesseract OCR & LibreOffice installation
-- [ ] OCR Scanner
-- [ ] Convert Files
-- [ ] Compress PDF
-- [ ] Organize PDF (virtualized thumbnails, undo/redo)
-- [ ] Extract Images (SHA-256 dedupe, vector fallback)
-- [ ] Add Watermark (text & image + live preview)
-- [ ] Phase 3 automated tests & commit
+## Phase 3 — Advanced Tools & Universal Document Support
+### 3A — Dependency Setup & Centralized Format Manager
+- [x] Install & verify Tesseract OCR (`5.4.0.20240606`, `eng` & `osd` packs) via trusted `winget` package
+- [x] Download & SHA-256 verify official LibreOffice `26.8.4.1` MSI *(user admin install needed — UAC required)*
+- [x] Install & functionally verify `pdf2docx 0.5.13` and `opencv-python-headless 5.1.0.95` in `backend/.venv`
+- [x] Keep Ghostscript uninstalled (optional)
+- [x] Implement centralized `backend/app/core/format_manager.py` (`.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images + compatibility matrix + isolated LibreOffice subprocess helper)
+- [x] Extend `security.py` & `upload_manager.py` for legacy `.doc` (OLE2 signature) and `.md`
+- [x] Expose `compatibility` matrix in `GET /api/v1/capabilities`
+- [x] Verify `ruff` (0 errors) & `pytest` (`20/20` passed) & commit Phase 3A
+- [ ] **STOP and wait for user approval (and LibreOffice admin install) before Phase 3B**
+
+### 3B–3E (Pending Approval)
+- [ ] **3B:** Universal conversion, Word Live Preview (LibreOffice -> PDF.js), DOC/DOCX compatibility layer
+- [ ] **3C:** Remaining 6 tools (`OCR Scanner`, `Convert Files`, `Compress Documents`, `Organize Documents`, `Extract Images`, `Add Watermark`)
+- [ ] **3D:** Smart Replace enhancements (Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing)
+- [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
 
 ## Phase 4 — Large-File Hardening (Pending Approval)
 - [ ] End-to-end chunked upload resume/cancel/duplicate tests

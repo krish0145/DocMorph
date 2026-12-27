@@ -19,7 +19,13 @@ ALLOWED_EXTENSIONS: dict[str, set[str]] = {
         "application/zip",
         "application/octet-stream",
     },
+    ".doc": {
+        "application/msword",
+        "application/x-msword",
+        "application/octet-stream",
+    },
     ".txt": {"text/plain", "application/octet-stream"},
+    ".md": {"text/markdown", "text/plain", "application/octet-stream"},
     ".png": {"image/png"},
     ".jpg": {"image/jpeg"},
     ".jpeg": {"image/jpeg"},
@@ -119,6 +125,12 @@ def validate_file_signature(file_path: Path, expected_ext: str) -> None:
                 "The file does not appear to be a valid DOCX archive.",
                 code="INVALID_SIGNATURE",
             )
+    elif expected_ext == ".doc":
+        if not header.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+            raise ValidationError(
+                "The file does not appear to be a valid legacy DOC (OLE2) document.",
+                code="INVALID_SIGNATURE",
+            )
     elif expected_ext == ".png":
         if not header.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValidationError("Invalid PNG image signature.", code="INVALID_SIGNATURE")
@@ -131,9 +143,9 @@ def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     elif expected_ext == ".webp":
         if not (header.startswith(b"RIFF") and header[8:12] == b"WEBP"):
             raise ValidationError("Invalid WEBP image signature.", code="INVALID_SIGNATURE")
-    elif expected_ext == ".txt" and b"\x00" in header:
+    elif expected_ext in {".txt", ".md"} and b"\x00" in header:
         raise ValidationError(
-            "Binary content detected in a TXT file.",
+            "Binary content detected in a text/Markdown file.",
             code="INVALID_SIGNATURE",
         )
 
