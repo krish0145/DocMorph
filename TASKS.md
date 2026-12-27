@@ -96,8 +96,13 @@
 - [x] Verify full backend `pytest` (**`40/40` passed**), `ruff` (0 errors), frontend `tsc` + `build` (`7.37s`), live proxy probe, and commit Phase 3D.4
 - [ ] **STOP and wait for user manual testing before Phase 3E**
 
-### 3E (Pending Approval)
-- [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
+### 3E — Final Integration & Polish
+- [x] Fix Hindi/Gujarati Unicode `TXT/MD → PDF` rendering via isolated LibreOffice/HarfBuzz HTML→PDF conversion (no proprietary font redistribution)
+- [x] Verify DOCX Smart Replace preserves header `<w:jc>` alignment & bold XML intact (distinguishing LibreOffice preview differences)
+- [x] Align compatibility matrix, frontend `tools.ts` format badges, upload `accept` lists, and backend validation across all 12 tools (removed stale image rules from `extract-text`, added `.tif` parity to `merge-pdf`/`convert-files`, added `TXT`/`MD` badges to `merge-pdf`)
+- [x] Verify invalid/corrupted PDFs, unsupported extensions, invalid page ranges, and `eng`/`hin`/`guj` OCR availability
+- [x] Verify full **`pytest` (`45/45` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`6.83s`), live Unicode proxy E2E probe, and commit Phase 3E
+- [ ] **STOP and wait for user approval before Phase 4**
 
 ## Phase 4 — Large-File Hardening (Pending Approval)
 - [ ] End-to-end chunked upload resume/cancel/duplicate tests

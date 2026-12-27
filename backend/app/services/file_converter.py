@@ -5,6 +5,7 @@ Note: Scanned PDF -> Searchable PDF is implemented in Phase 3C (OCR Scanner).
 
 from __future__ import annotations
 
+import html
 import shutil
 import zipfile
 from pathlib import Path
@@ -40,14 +41,78 @@ def _parse_hex_color(hex_color: str) -> tuple[int, int, int]:
         return (255, 255, 255)
 
 
+def _has_non_latin1(text: str) -> bool:
+    return any(ord(ch) > 255 for ch in text)
+
+
+def _render_unicode_text_via_libreoffice(
+    text: str,
+    out_path: Path,
+    settings: Settings,
+    *,
+    page_size: PageSizePreset = "a4",
+    margin_mm: float = 18.0,
+) -> tuple[int, bool]:
+    """Render UTF-8 Unicode text (Hindi, Gujarati, etc.) via LibreOffice/HarfBuzz."""
+    size_css = "letter" if page_size == "letter" else "A4"
+    margin = max(6.0, min(40.0, margin_mm))
+    escaped = html.escape(text.replace("\r\n", "\n"))
+    html_doc = (
+        "<!doctype html>"
+        '<html lang="en"><head><meta charset="utf-8">'
+        "<style>"
+        f"@page {{ size: {size_css}; margin: {margin:.1f}mm; }}"
+        "body {"
+        '  font-family: "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Gujarati", '
+        '"Noto Sans", "Mangal", "Shruti", "DejaVu Sans", sans-serif;'
+        "  font-size: 11pt; line-height: 1.5; color: #111827;"
+        "  white-space: pre-wrap; word-wrap: break-word; margin: 0;"
+        "}"
+        "</style></head>"
+        f"<body>{escaped}</body></html>"
+    )
+    html_path = out_path.parent / f"{out_path.stem}_unicode_src.html"
+    try:
+        html_path.write_text(html_doc, encoding="utf-8")
+        pdf_path = convert_with_libreoffice(
+            html_path, "pdf", out_path.parent, settings, timeout_seconds=90
+        )
+        if pdf_path.resolve() != out_path.resolve():
+            pdf_path.replace(out_path)
+        doc = pymupdf.open(str(out_path))
+        try:
+            pages = doc.page_count
+        finally:
+            doc.close()
+        return pages, True
+    finally:
+        html_path.unlink(missing_ok=True)
+
+
 def render_text_to_pdf(
     text: str,
     out_path: Path,
     *,
     page_size: PageSizePreset = "a4",
     margin_mm: float = 18.0,
-) -> int:
-    """Render UTF-8 text/Markdown cleanly to PDF using ReportLab."""
+    settings: Settings | None = None,
+) -> tuple[int, str]:
+    """Render UTF-8 text/Markdown to PDF.
+
+    Uses LibreOffice (HarfBuzz complex-script shaping + system/Noto Indic fonts) when
+    non-Latin-1 characters (e.g., Hindi, Gujarati) are present so scripts render cleanly.
+    Returns (page_count, engine_used).
+    """
+    if _has_non_latin1(text) and settings is not None:
+        try:
+            pages, ok = _render_unicode_text_via_libreoffice(
+                text, out_path, settings, page_size=page_size, margin_mm=margin_mm
+            )
+            if ok:
+                return pages, "libreoffice_unicode"
+        except Exception:
+            pass
+
     w, h = LETTER if page_size == "letter" else A4
     margin = max(6.0, min(40.0, margin_mm)) * mm
     c = rl_canvas.Canvas(str(out_path), pagesize=(w, h))
@@ -104,7 +169,7 @@ def render_text_to_pdf(
             y -= line_height
 
     c.save()
-    return pages
+    return pages, "reportlab"
 
 
 def images_to_pdf(
@@ -199,7 +264,7 @@ def ensure_document_as_pdf(
     if ext in {".txt", ".md"}:
         text = document.file_path.read_text(encoding="utf-8", errors="replace")
         pdf_path = out_dir / f"{Path(document.filename).stem}.pdf"
-        render_text_to_pdf(text, pdf_path)
+        render_text_to_pdf(text, pdf_path, settings=settings)
         return pdf_path, True
     if ext in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}:
         pdf_path = out_dir / f"{Path(document.filename).stem}.pdf"
@@ -318,13 +383,21 @@ def convert_files_task(
         if not final_name.lower().endswith(".pdf"):
             final_name = sanitize_filename(f"{final_name}.pdf")
         out_path = job.work_dir / final_name
-        meta["pages_output"] = render_text_to_pdf(
-            text, out_path, page_size=page_size, margin_mm=margin_mm
+        pages_out, engine_used = render_text_to_pdf(
+            text, out_path, page_size=page_size, margin_mm=margin_mm, settings=settings
         )
+        meta["pages_output"] = pages_out
+        meta["render_engine"] = engine_used
         media_type = "application/pdf"
-        warnings.append(
-            "Standard Helvetica PDF font used; non-Latin Unicode characters may render as '?'."
-        )
+        if engine_used == "libreoffice_unicode":
+            warnings.append(
+                "Rendered via LibreOffice for proper Unicode shaping (Hindi, Gujarati, etc.)."
+            )
+        elif _has_non_latin1(text):
+            warnings.append(
+                "Standard Helvetica PDF font used; install LibreOffice for Hindi/Gujarati "
+                "Unicode rendering."
+            )
 
     elif target in {"txt", "md"} and src_ext == "pdf":
         doc = pymupdf.open(str(primary.file_path))

@@ -3,11 +3,12 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 3D.4 — Simplify Smart Replace & Defer Image OCR Edit (**Complete & Verified — 40/40 pytest green**; paused for manual testing before Phase 3E)
+- **Phase:** Phase 3E — Final Integration & Polish (**Phase 3 Complete & Verified — 45/45 pytest green**; paused for user approval before Phase 4)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 3D.4 milestone commit (see `git log -1`)
+- **Last verified commit:** Phase 3E milestone commit (see `git log -1`)
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
+- **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.
 - **Deferred feature:** Experimental **Image OCR Edit** removed from the active release in Phase 3D.4 and preserved in Git commits `15bad28`, `888e1f9`, and `af0f3ac`. Standalone OCR Scanner, Extract Text Mode B, and Extract Images remain live.
 
 ## Quick Resume Instructions for Any Future Agent

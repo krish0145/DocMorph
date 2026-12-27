@@ -95,41 +95,6 @@ TOOL_FORMAT_RULES: dict[str, tuple[ToolFormatRule, ...]] = {
             requires=("libreoffice",),
             note="Converted via LibreOffice before extraction.",
         ),
-        ToolFormatRule(
-            ".png",
-            "converted",
-            (".txt", ".docx"),
-            requires=("tesseract",),
-            note="OCR extraction via Tesseract.",
-        ),
-        ToolFormatRule(
-            ".jpg",
-            "converted",
-            (".txt", ".docx"),
-            requires=("tesseract",),
-            note="OCR extraction via Tesseract.",
-        ),
-        ToolFormatRule(
-            ".jpeg",
-            "converted",
-            (".txt", ".docx"),
-            requires=("tesseract",),
-            note="OCR extraction via Tesseract.",
-        ),
-        ToolFormatRule(
-            ".webp",
-            "converted",
-            (".txt", ".docx"),
-            requires=("tesseract",),
-            note="OCR extraction via Tesseract.",
-        ),
-        ToolFormatRule(
-            ".tiff",
-            "converted",
-            (".txt", ".docx"),
-            requires=("tesseract",),
-            note="OCR extraction via Tesseract.",
-        ),
     ),
     "ocr-scanner": (
         ToolFormatRule(".pdf", "converted", (".txt", ".docx", ".pdf"), requires=("tesseract",)),
@@ -192,6 +157,7 @@ TOOL_FORMAT_RULES: dict[str, tuple[ToolFormatRule, ...]] = {
         ToolFormatRule(".jpg", "converted", (".pdf",)),
         ToolFormatRule(".jpeg", "converted", (".pdf",)),
         ToolFormatRule(".webp", "converted", (".pdf",)),
+        ToolFormatRule(".tif", "converted", (".pdf",)),
         ToolFormatRule(".tiff", "converted", (".pdf",)),
     ),
     "split-pdf": (
@@ -237,6 +203,7 @@ TOOL_FORMAT_RULES: dict[str, tuple[ToolFormatRule, ...]] = {
         ToolFormatRule(".jpg", "native", (".pdf", ".png", ".webp")),
         ToolFormatRule(".jpeg", "native", (".pdf", ".png", ".webp")),
         ToolFormatRule(".webp", "native", (".pdf", ".png", ".jpg")),
+        ToolFormatRule(".tif", "native", (".pdf", ".png", ".jpg")),
         ToolFormatRule(".tiff", "native", (".pdf", ".png", ".jpg")),
     ),
     "compress-pdf": (

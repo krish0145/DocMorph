@@ -1,26 +1,26 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3D.4 completed & verified — 40/40 tests green)_
+_Last updated: 2026-12-27 (Phase 3E completed & verified — 45/45 tests green)_
 
 ## Current Phase
-- **Phase 3D.4 — Simplify Smart Replace & Defer Image OCR Edit** (Completed & Verified — stopped for user manual testing before Phase 3E)
-- **Next milestone:** Wait for user approval to begin **Phase 3E** (final integration, regression polish, UI consistency & verified compatibility matrix).
+- **Phase 3E — Final Integration & Polish** (Completed & Verified — **Phase 3 complete!** Stopped for user approval before Phase 4)
+- **Next milestone:** Wait for user approval to begin **Phase 4** (Large-file hardening, chunked resume/cancel tests, streaming safeguards & synthetic 100–2,000-page benchmarks).
 
-## Feature Status Matrix (12 / 12 Live!)
-| # | Feature | Formats Verified | Engine | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace *(Unified 3-Feature Workspace)* | `.pdf`, `.docx`, `.doc` | Single-upload orchestrator: **Text Replace**, **Smart Dates** (`DD/MM/YYYY`, leap-year validation, calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE` fields) | **Live** |
-| 2 | Extract Text | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | Modes A, B (OCR), C | **Live** |
-| 3 | OCR Scanner | `.pdf`, **`.docx`**, `.doc`, `.png`, `.jpg`, `.tiff`, `.webp` | Tesseract (`eng`, `hin`, `guj`) + LO + OpenCV | **Live** |
-| 4 | Remove Pages | `.pdf`, `.docx`, `.doc` | PyMuPDF + LO (explicit PDF export) | **Live** |
-| 5 | Merge Documents | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | PyMuPDF + LO mixed merge | **Live** |
-| 6 | Split Documents | `.pdf`, `.docx`, `.doc` | 6 modes + ZIP export | **Live** |
-| 7 | Convert Files | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | `pdf2docx`, LO, PyMuPDF, Pillow, ReportLab | **Live** |
-| 8 | Compress Documents | `.pdf`, `.docx`, `.doc`, `.png`, `.jpg`, `.webp` | PyMuPDF + Pillow (NO Ghostscript) | **Live** |
-| 9 | Organize Documents | `.pdf`, `.docx`, `.doc` | Reorder, rotate, duplicate, blank + undo/redo | **Live** |
-| 10 | Extract Images | `.pdf`, `.docx`, `.doc` | Native raster + `word/media/*` + SHA-256 dedupe | **Live** |
-| 11 | Add Watermark | `.pdf`, `.docx`, `.doc`, `.png`/`.jpg` mark | ReportLab overlay + PyMuPDF | **Live** |
-| 12 | Live Document Preview | `.pdf`, `.docx`, `.doc` | Locally bundled PDF.js + LO temp PDF | **Live** |
+## Verified 12-Tool Compatibility Matrix
+| # | Tool | Native Inputs | Converted Inputs | Outputs | Engine | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Smart Replace *(3-Feature Workspace)* | `.pdf`, `.docx` | `.doc` → `.docx` | `.pdf` / `.docx` | Text Replace, Smart Dates (`DD/MM/YYYY`), Page Numbers | **Live** |
+| 2 | Extract Text | `.pdf`, `.docx`, `.txt`, `.md` | `.doc` | `.txt`, `.md`, `.docx`, `.zip` | Modes A, B (OCR), C | **Live** |
+| 3 | OCR Scanner | — | `.pdf`, `.docx`, `.doc`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff` | `.txt`, `.docx`, searchable `.pdf` | Tesseract (`eng`, `hin`, `guj`) + LO + OpenCV | **Live** |
+| 4 | Remove Pages | `.pdf` | `.docx`, `.doc` → `.pdf` | `.pdf` | PyMuPDF + LO (explicit PDF export) | **Live** |
+| 5 | Merge Documents | `.pdf` | `.docx`, `.doc`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff` | `.pdf` | PyMuPDF + LO mixed merge | **Live** |
+| 6 | Split Documents | `.pdf` | `.docx`, `.doc` → `.pdf` | `.pdf`, `.zip` | 6 modes + ZIP export | **Live** |
+| 7 | Convert Files | `.pdf`, `.txt`, `.md`, images | `.docx`, `.doc` (LO) + Unicode `TXT/MD → PDF` (LO/HarfBuzz) | `.pdf`, `.docx`, `.txt`, `.md`, `.png`, `.jpg`, `.webp`, `.zip` | `pdf2docx`, LO, PyMuPDF, Pillow, ReportLab | **Live** |
+| 8 | Compress Documents | `.pdf`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.webp` | `.doc` → `.docx`/`.pdf` | matches input (or `.pdf`/`.docx`) | PyMuPDF + Pillow (NO Ghostscript) | **Live** |
+| 9 | Organize Documents | `.pdf` | `.docx`, `.doc` → `.pdf` | `.pdf` | Reorder, rotate, duplicate, blank + undo/redo | **Live** |
+| 10 | Extract Images | `.pdf`, `.docx` | `.doc` → `.docx` | `.png`, `.jpg`, `.zip` | Native raster + `word/media/*` + SHA-256 dedupe | **Live** |
+| 11 | Add Watermark | `.pdf` | `.docx`, `.doc` → `.pdf` | `.pdf` | ReportLab overlay + PyMuPDF (`.png`/`.jpg` mark) | **Live** |
+| 12 | Live Document Preview | `.pdf`, `.txt`, `.md`, images | `.docx`, `.doc` → temp `.pdf` | Read-only preview | Locally bundled PDF.js + LO | **Live** |
 
 ## External Dependencies
 | Dependency | Status | Notes |
@@ -30,8 +30,8 @@ _Last updated: 2026-12-27 (Phase 3D.4 completed & verified — 40/40 tests green
 | Ghostscript | Not installed | Intentionally excluded per user decision |
 
 ## Recorded Limitations (For Final Release Improvements)
-- **Word preview formatting differences:** LibreOffice conversion to temporary PDF may shift pagination, fonts, or complex SmartArt/macros compared to Microsoft Word.
-- **Non-Latin `TXT/MD → PDF` rendering:** ReportLab currently uses standard Helvetica, so Hindi/Gujarati/non-Latin characters in `TXT/MD → PDF` render as `?`. (Embedding Noto Sans / TTF fonts is recommended in final polish.)
+- **Word preview formatting differences:** LibreOffice conversion to temporary PDF may shift pagination, fonts, or tab stops compared to Microsoft Word. Verified by automated XML regression test that Smart Replace preserves DOCX header `<w:jc>` alignment and run formatting intact in exported `.docx` files.
+- **Unicode `TXT/MD → PDF` rendering (Resolved with LibreOffice):** When LibreOffice is installed, non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz HTML→PDF rendering for properly shaped, searchable Unicode PDFs using system/Noto Indic fonts without redistributing proprietary fonts. Without LibreOffice, ReportLab Helvetica fallback warns clearly.
 - **Dynamic Word pagination:** Page-based operations on `.docx`/`.doc` (`Remove`, `Split`, `Organize`, `Watermark`) export **explicit PDFs**.
 - **OCR limitations:** Handwriting, complex equations, blurry scans, and heavy backgrounds reduce OCR accuracy.
 - **Ghostscript-free compression:** Relies on PyMuPDF object optimization + Pillow JPEG recompression; vector-heavy or already-compressed PDFs return the original file untouched (`no_savings: true`).

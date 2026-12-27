@@ -164,7 +164,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Drag-and-drop or keyboard-reorder PDFs, DOCX, DOC, TXT, MD, and images into a single PDF while preserving original page dimensions and orientations.',
     category: 'organization',
-    formats: ['PDF', 'DOCX', 'DOC', 'IMG'],
+    formats: ['PDF', 'DOCX', 'DOC', 'TXT', 'MD', 'IMG'],
     phase: 2,
     iconName: 'Merge',
     highlights: [

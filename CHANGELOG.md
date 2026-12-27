@@ -5,6 +5,16 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-27 (Phase 3E — Final Integration & Polish)
+
+### Fixed
+- **Unicode `TXT/MD → PDF` rendering (`file_converter.py`):** Non-Latin-1 text (Hindi Devanagari, Gujarati, etc.) now renders via isolated LibreOffice/HarfBuzz HTML→PDF conversion using system/Noto Indic fonts (`Nirmala UI`, `Noto Sans Devanagari`, `Noto Sans Gujarati`, `DejaVu Sans`), eliminating `?` placeholders and preserving searchable Unicode text without redistributing proprietary fonts.
+- **Compatibility matrix parity (`format_manager.py`, `tools.ts`):** Removed unused image rules from `extract-text` (matching `text_extractor.py` and `ExtractTextPage.tsx`), added `.tif` alongside `.tiff` on `merge-pdf` and `convert-files`, and added `'TXT'`, `'MD'` badges to `Merge Documents`.
+
+### Verified
+- Added `backend/tests/test_phase3e_integration.py` covering Unicode Hindi/Gujarati `TXT → PDF`, DOCX header `<w:jc>` right-alignment & bold XML preservation after Smart Replace, 12-tool compatibility matrix parity, invalid/corrupted/bad-page-range handling, and `eng`/`hin`/`guj` Tesseract packs.
+- Full backend `pytest`: `45/45` passed (`87.55s`). Backend `ruff check app tests`: 0 errors. Frontend `tsc --noEmit && vite build`: passed (`6.83s`). Live Vite proxy E2E probe verified Unicode `TXT → PDF` (`render_engine: libreoffice_unicode`, `has_qmark: False`, `has_en: True`, `has_hi: True`, `has_gu: True`).
+
 ## [0.3.0-rc.5] - 2026-12-27 (Phase 3D.4 — Simplify Smart Replace & Defer Image OCR Edit)
 
 ### Removed / Deferred
