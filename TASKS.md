@@ -139,5 +139,7 @@
 - [x] Beginner setup/start scripts: `setup.bat`, `start.bat`, `setup.sh`, `start.sh` (Windows verified; Unix scripts noted as untested on Linux/macOS)
 - [x] GitHub templates (`.github/ISSUE_TEMPLATE/*`, `PULL_REQUEST_TEMPLATE.md`) and minimal-permission CI workflows (`backend-ci.yml`, `frontend-ci.yml`)
 - [x] Repository hygiene check (zero secrets/docs/venvs/paths), `README.md` link check (`18/18` valid), `.env.example` updated (`DOCMORPH_ALLOWED_HOSTS`, `VITE_GITHUB_URL`)
-- [x] Full verification: **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`5.43s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream non-reachable `CVE-2026-137940`)
-- [ ] **Owner approval:** Capture screenshots, push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release
+- [x] Capture & visually verify 8 real synthetic screenshots in `docs/screenshots/` (`home-dark.png`, `home-light.png`, `mobile-view.png`, `smart-replace-workspace.png`, `ocr-scanner.png`, `remove-pages.png`, `live-preview.png`, `compression-result.png`) and embed them in `README.md` (`20/20` unique links valid)
+- [x] Update stale `"Phase 3C Live ·"` hero pill text to `"All 12 Tools Live · Local-First · Open Source (AGPL-3.0)"` and add `fonts-dejavu-core` to `backend-ci.yml`
+- [x] Final verification: **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`7.28s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream non-reachable `CVE-2026-137940`)
+- [ ] **Owner approval:** Push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release

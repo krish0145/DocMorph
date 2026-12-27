@@ -110,7 +110,7 @@ export default function HomePage() {
             >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-dm-accent/30 bg-dm-accent/10 px-3.5 py-1.5 text-xs font-semibold text-dm-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Phase 3C Live · All 12 Tools Ready · Open Source (AGPL-3.0)
+                All 12 Tools Live · Local-First · Open Source (AGPL-3.0)
               </div>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-dm-primary sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">

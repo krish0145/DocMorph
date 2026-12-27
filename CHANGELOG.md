@@ -14,8 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub templates (`.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, `PULL_REQUEST_TEMPLATE.md`) and free public GitHub Actions CI workflows (`backend-ci.yml`, `frontend-ci.yml`, minimal `contents: read` permissions).
 - Updated `.env.example` with `DOCMORPH_ALLOWED_HOSTS` and `VITE_GITHUB_URL=https://github.com/krish0145/DocMorph`.
 
+### Added (Final Release Prep)
+- Captured and embedded 8 real application screenshots (`docs/screenshots/*.png`) using clean synthetic fixtures only: `home-dark.png`, `home-light.png`, `mobile-view.png`, `smart-replace-workspace.png`, `ocr-scanner.png`, `remove-pages.png`, `live-preview.png`, and `compression-result.png`.
+- Added `fonts-dejavu-core` to `.github/workflows/backend-ci.yml` for crisp Ubuntu CI OCR test rendering.
+- Updated homepage hero pill text from stale `"Phase 3C Live"` to `"All 12 Tools Live · Local-First · Open Source (AGPL-3.0)"`.
+
 ### Verified
-- `pytest`: `65/65` passed (`75.95s`). `ruff`: 0 errors. Frontend `tsc --noEmit && vite build`: passed (`5.43s`). `npm audit`: `0` vulnerabilities. `pip-audit`: `1` unpatched upstream (`CVE-2026-137940`, unused `PIL.ImageMath`). `README.md` links: `18/18` valid. Hygiene scan: clean.
+- `pytest`: `65/65` passed (`84.80s`). `ruff`: 0 errors. Frontend `tsc --noEmit && vite build`: passed (`7.28s`). `npm audit`: `0` vulnerabilities. `pip-audit`: `1` unpatched upstream (`CVE-2026-137940`, unused `PIL.ImageMath`). `README.md` links & images: `20/20` valid. Hygiene scan: clean.
 
 ## [0.5.1] - 2026-12-27 (Phase 5.1 — Final Security Closure)
 

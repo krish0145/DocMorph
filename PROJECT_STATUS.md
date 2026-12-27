@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 6 completed & verified — 65/65 tests green, release prep ready)_
+_Last updated: 2026-12-27 (Final Release Prep completed & verified — 65/65 tests green, 8 real screenshots embedded)_
 
 ## Current Phase
-- **Phase 6 — Documentation, Installation & Release Preparation** (Completed & Verified — **ready for owner approval before GitHub push & `v1.0.0` tag**)
-- **Next step:** Owner review, manual screenshots (`docs/screenshots/`), GitHub push to `https://github.com/krish0145/DocMorph`, and final `v1.0.0` release tag/publication.
+- **Final Release Preparation (`v1.0.0-draft`)** (Completed & Verified — **ready for owner approval to publish to GitHub & tag `v1.0.0`**)
+- **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) (DOCX ZIP-bomb/macro guards, HTTP security headers, `npm audit`, license verification, Git-history audit).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 

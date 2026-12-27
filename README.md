@@ -143,14 +143,23 @@ See [`docs/INSTALLATION.md`](docs/INSTALLATION.md) for manual setup steps, optio
 
 ## Screenshots
 
-No screenshots are bundled yet — capture real screenshots after launching locally and add them under `docs/screenshots/`:
+All screenshots below were captured from the live local application using synthetic demonstration files only.
 
-- [ ] `home-dark.png` — Homepage in dark theme (`#080B14`) showing hero & 12-tool grid
-- [ ] `home-light.png` — Homepage in light theme
-- [ ] `smart-replace-workspace.png` — Unified 3-tab Smart Replace workspace (Text, Dates, Page Numbers) with review & Live Preview
-- [ ] `ocr-scanner.png` — OCR Scanner showing language selection & searchable PDF export
-- [ ] `remove-pages.png` — Remove Pages thumbnail grid with blank-page detection
-- [ ] `mobile-view.png` — Responsive mobile view showing navigation & upload zone
+| Dark Theme | Light Theme |
+| :---: | :---: |
+| ![DocMorph Homepage Dark Theme](docs/screenshots/home-dark.png) | ![DocMorph Homepage Light Theme](docs/screenshots/home-light.png) |
+
+| Unified Smart Replace Workspace | OCR Scanner (Searchable PDF + Preview) |
+| :---: | :---: |
+| ![Smart Replace Workspace](docs/screenshots/smart-replace-workspace.png) | ![OCR Scanner Result](docs/screenshots/ocr-scanner.png) |
+
+| Remove Pages (Thumbnails & Range Selection) | Live Document Preview (Local PDF.js) |
+| :---: | :---: |
+| ![Remove Pages](docs/screenshots/remove-pages.png) | ![Live Document Preview](docs/screenshots/live-preview.png) |
+
+| Compress Documents (Real Measured Savings) | Responsive Mobile View |
+| :---: | :---: |
+| ![Compression Result](docs/screenshots/compression-result.png) | <img src="docs/screenshots/mobile-view.png" alt="DocMorph Mobile View" width="260" /> |
 
 ---
 

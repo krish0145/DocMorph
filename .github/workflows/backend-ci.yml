@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin tesseract-ocr-guj \
-            libreoffice
+            libreoffice fonts-dejavu-core
 
       - name: Install Python dependencies and audit/test tools
         run: |

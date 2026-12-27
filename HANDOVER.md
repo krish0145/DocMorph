@@ -3,10 +3,10 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 6 — Documentation, Installation & Release Preparation (**All 6 phases complete & verified — 65/65 pytest green, npm audit 0 vulns, pip-audit 1 unpatched upstream non-reachable**; waiting for owner approval before GitHub push / `v1.0.0` tag)
+- **Phase:** Final Release Preparation (**All phases + 8 real synthetic screenshots complete & verified — 65/65 pytest green, npm audit 0 vulns, pip-audit 1 unpatched upstream non-reachable**; waiting for owner approval to publish & tag `v1.0.0`)
 - **Branch:** `main` (local only; target remote `https://github.com/krish0145/DocMorph`)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 6 milestone commit (see `git log -1`)
+- **Last verified commit:** Final Release Preparation commit (see `git log -1`)
 - **Key docs:** `README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `docs/RELEASE_NOTES_v1.0.0_DRAFT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PERFORMANCE_REPORT.md`, `SECURITY_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.
