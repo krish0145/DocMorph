@@ -234,6 +234,83 @@ export function startConvertFiles(payload: {
   });
 }
 
+export function startOcr(payload: {
+  document_ids: string[];
+  language: string;
+  export_format: 'txt' | 'docx' | 'pdf';
+  page_range?: string;
+  grayscale?: boolean;
+  denoise?: boolean;
+  contrast?: boolean;
+  threshold?: boolean;
+  deskew?: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/ocr', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startCompress(payload: {
+  document_id: string;
+  preset: 'low' | 'balanced' | 'high' | 'custom';
+  image_dpi?: number;
+  image_quality?: number;
+  strip_metadata?: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/compress', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startOrganize(payload: {
+  document_id: string;
+  pages: Array<{ source_page: number | null; rotation: number }>;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/organize', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startExtractImages(payload: {
+  document_id: string;
+  page_range?: string;
+  min_dimension?: number;
+  deduplicate?: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/extract-images', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startAddWatermark(payload: {
+  document_id: string;
+  kind: 'text' | 'image';
+  text?: string;
+  font_size?: number;
+  color_hex?: string;
+  opacity?: number;
+  rotation?: number;
+  position?: 'center' | 'tiled' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
+  watermark_document_id?: string;
+  image_scale_pct?: number;
+  page_target?: 'all' | 'odd' | 'even' | 'range';
+  page_range?: string;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/watermark', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getJob(jobId: string): Promise<JobRecord> {
   return fetchJson(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
 }

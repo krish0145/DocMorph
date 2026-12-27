@@ -61,7 +61,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Stamp branding, draft labels, or logo watermarks across all, selected, odd, or even PDF pages while preserving existing document content.',
     category: 'transformation',
-    formats: ['PDF', 'PNG', 'JPG'],
+    formats: ['PDF', 'DOCX', 'DOC', 'PNG', 'JPG'],
     phase: 3,
     iconName: 'Stamp',
     highlights: [
@@ -113,7 +113,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Local Optical Character Recognition powered by Tesseract with dynamic language-pack detection, optional image preprocessing (grayscale, denoise, contrast, threshold, deskew), and invisible-text-layer searchable PDF output.',
     category: 'extraction',
-    formats: ['PDF', 'PNG', 'JPG', 'TIFF', 'WEBP'],
+    formats: ['PDF', 'DOC', 'PNG', 'JPG', 'TIFF', 'WEBP'],
     phase: 3,
     iconName: 'ScanText',
     highlights: [
@@ -131,7 +131,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Inspect every embedded raster image with source page number, dimensions, and format. Filter small icons, deduplicate repeated logos via SHA-256, and optionally render pages for vector diagrams.',
     category: 'extraction',
-    formats: ['PDF', 'PNG', 'JPG', 'ZIP'],
+    formats: ['PDF', 'DOCX', 'DOC', 'ZIP'],
     phase: 3,
     iconName: 'Images',
     highlights: [
@@ -193,13 +193,13 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'organize-pdf',
-    name: 'Organize PDF',
+    name: 'Organize Documents',
     shortDescription:
-      'Reorder, rotate, duplicate, reverse, and insert blank pages with virtualized thumbnails and undo/redo.',
+      'Reorder, rotate, duplicate, reverse, and insert blank pages for PDF, DOCX, and DOC files.',
     detailedDescription:
-      'Visual page workspace engineered for large PDFs using virtualized thumbnails, multi-select batch rotation (90°/180°/270°), duplication, reversal, blank page insertion, and full undo/redo history.',
+      'Visual page workspace with move controls, rotation (90°/180°/270°), duplication, reversal, blank page insertion, and undo/redo history.',
     category: 'organization',
-    formats: ['PDF'],
+    formats: ['PDF', 'DOCX', 'DOC'],
     phase: 3,
     iconName: 'LayoutGrid',
     highlights: [
@@ -228,13 +228,13 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'compress-pdf',
-    name: 'Compress PDF',
+    name: 'Compress Documents',
     shortDescription:
-      'Reduce PDF file size using honest Low, Balanced, High, or Custom presets while keeping text and vectors sharp.',
+      'Reduce PDF, Word, or image file sizes locally without Ghostscript using honest presets.',
     detailedDescription:
-      'Optimizes PDF object tables and recompresses embedded raster images safely. Displays real before/after byte sizes and offers your original file if compression produces a larger result.',
+      'Optimizes PDF object tables and recompresses embedded raster images safely in PDF/DOCX/images. Returns the original file untouched when compression cannot reduce size.',
     category: 'conversion',
-    formats: ['PDF'],
+    formats: ['PDF', 'DOCX', 'DOC', 'IMG'],
     phase: 3,
     iconName: 'Minimize2',
     highlights: [

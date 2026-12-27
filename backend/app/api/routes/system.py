@@ -25,17 +25,11 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
 
     specs = [
         ("smart-replace", "Smart Replace", 2, True, []),
-        (
-            "extract-text",
-            "Extract Text",
-            2,
-            True,
-            [] if has_tesseract else ["tesseract (Mode B only)"],
-        ),
-        ("ocr-scanner", "OCR Scanner", 3, False, [] if has_tesseract else ["tesseract"]),
+        ("extract-text", "Extract Text", 2, True, [] if has_tesseract else ["tesseract"]),
+        ("ocr-scanner", "OCR Scanner", 3, has_tesseract, [] if has_tesseract else ["tesseract"]),
         ("remove-pages", "Remove Pages", 2, True, []),
-        ("merge-pdf", "Merge PDF", 2, True, []),
-        ("split-pdf", "Split PDF", 2, True, []),
+        ("merge-pdf", "Merge Documents", 2, True, []),
+        ("split-pdf", "Split Documents", 2, True, []),
         (
             "convert-files",
             "Convert Files",
@@ -44,10 +38,10 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
             ([] if has_libreoffice else ["libreoffice"])
             + ([] if has_tesseract else ["tesseract (for searchable PDF)"]),
         ),
-        ("compress-pdf", "Compress PDF", 3, False, []),
-        ("organize-pdf", "Organize PDF", 3, False, []),
-        ("extract-images", "Extract Images", 3, False, []),
-        ("add-watermark", "Add Watermark", 3, False, []),
+        ("compress-pdf", "Compress Documents", 3, True, []),
+        ("organize-pdf", "Organize Documents", 3, True, []),
+        ("extract-images", "Extract Images", 3, True, []),
+        ("add-watermark", "Add Watermark", 3, True, []),
         ("live-preview", "Live Document Preview", 2, True, []),
     ]
     return [
@@ -107,8 +101,7 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
         tools=_build_tool_catalog(deps),
         compatibility=build_compatibility_matrix(settings),
         notes=[
-            "Phase 2 core document tools active (6 tools live; 6 Phase 3 tools planned).",
-            "Extract Text Mode B (Text + OCR) stays disabled until Tesseract OCR is installed.",
+            "Phase 3C complete: all 12 core & advanced document tools are live locally.",
             "Configured file size and page limits are target ceilings, not hardware guarantees.",
             "In-memory upload, document, and job records do not persist across backend restarts.",
             (

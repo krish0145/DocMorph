@@ -9,8 +9,12 @@ from pydantic import BaseModel, Field
 
 from app.core.session import get_session_id
 from app.services.file_converter import OrientationPreset, PageSizePreset, convert_files_task
+from app.services.image_extractor import extract_images_task
+from app.services.ocr_service import OcrExportFormat, ocr_scan_task
 from app.services.page_remover import remove_pages_task
+from app.services.pdf_compressor import CompressionPreset, compress_document_task
 from app.services.pdf_merger import merge_pdfs_task
+from app.services.pdf_organizer import organize_document_task
 from app.services.pdf_splitter import SplitMode, split_pdf_task
 from app.services.smart_replace import (
     ReplaceRule,
@@ -18,6 +22,11 @@ from app.services.smart_replace import (
     smart_replace_task,
 )
 from app.services.text_extractor import ExportFormat, ExtractMode, extract_text_task
+from app.services.watermark_service import (
+    PageTarget,
+    WatermarkPosition,
+    add_watermark_task,
+)
 from app.utils.dependencies import detect_dependencies
 
 router = APIRouter(tags=["Core Tools"])
@@ -282,6 +291,223 @@ async def convert_files(payload: ConvertRequest, request: Request) -> dict:
             fit_to_page=payload.fit_to_page,
             quality=payload.quality,
             background_color=payload.background_color,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+class OcrRequest(BaseModel):
+    document_ids: list[str] = Field(min_length=1, max_length=50)
+    language: str = Field(default="eng", max_length=40)
+    export_format: OcrExportFormat = "txt"
+    page_range: str | None = None
+    grayscale: bool = False
+    denoise: bool = False
+    contrast: bool = False
+    threshold: bool = False
+    deskew: bool = False
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class CompressRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    preset: CompressionPreset = "balanced"
+    image_dpi: int = Field(default=150, ge=40, le=400)
+    image_quality: int = Field(default=72, ge=25, le=95)
+    strip_metadata: bool = False
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class OrganizePageItem(BaseModel):
+    source_page: int | None = Field(default=None, ge=1)
+    rotation: int = Field(default=0)
+
+
+class OrganizeRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    pages: list[OrganizePageItem] = Field(min_length=1, max_length=2000)
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class ExtractImagesRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    page_range: str | None = None
+    min_dimension: int = Field(default=32, ge=0, le=5000)
+    deduplicate: bool = True
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class WatermarkRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    kind: Literal["text", "image"] = "text"
+    text: str = Field(default="CONFIDENTIAL", max_length=160)
+    font_size: float = Field(default=42.0, ge=8.0, le=160.0)
+    color_hex: str = Field(default="#6366F1", max_length=12)
+    opacity: float = Field(default=0.25, ge=0.05, le=1.0)
+    rotation: float = Field(default=35.0, ge=-90.0, le=90.0)
+    position: WatermarkPosition = "center"
+    watermark_document_id: str | None = None
+    image_scale_pct: float = Field(default=35.0, ge=5.0, le=95.0)
+    page_target: PageTarget = "all"
+    page_range: str | None = None
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+@router.post("/ocr", summary="Local Tesseract OCR scanner (TXT, DOCX, Searchable PDF)")
+async def run_ocr(payload: OcrRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc_store = request.app.state.document_store
+    settings = request.app.state.settings
+    docs = [doc_store.get(did, session_id) for did in payload.document_ids]
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=docs[0].session_owner,
+        operation="ocr-scanner",
+        source_filename=(docs[0].filename if len(docs) == 1 else f"{len(docs)} files"),
+        source_size_bytes=sum(d.size_bytes for d in docs),
+        total_pages=len(docs),
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: ocr_scan_task(
+            rec,
+            docs,
+            settings,
+            language=payload.language,
+            export_format=payload.export_format,
+            page_range=payload.page_range,
+            grayscale=payload.grayscale,
+            denoise=payload.denoise,
+            contrast=payload.contrast,
+            threshold=payload.threshold,
+            deskew=payload.deskew,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/compress", summary="Compress PDF, DOCX, DOC, or image without Ghostscript")
+async def compress_document(payload: CompressRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    settings = request.app.state.settings
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="compress-pdf",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: compress_document_task(
+            rec,
+            doc,
+            settings,
+            preset=payload.preset,
+            image_dpi=payload.image_dpi,
+            image_quality=payload.image_quality,
+            strip_metadata=payload.strip_metadata,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/organize", summary="Reorder, rotate, duplicate, or add blank pages")
+async def organize_document(payload: OrganizeRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    settings = request.app.state.settings
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="organize-pdf",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=len(payload.pages),
+    )
+    pages_payload = [p.model_dump() for p in payload.pages]
+    job_manager.submit_job(
+        job,
+        lambda rec: organize_document_task(
+            rec,
+            doc,
+            settings,
+            pages=pages_payload,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/extract-images", summary="Extract embedded raster images from PDF/DOCX/DOC")
+async def extract_images(payload: ExtractImagesRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    settings = request.app.state.settings
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="extract-images",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: extract_images_task(
+            rec,
+            doc,
+            settings,
+            page_range=payload.page_range,
+            min_dimension=payload.min_dimension,
+            deduplicate=payload.deduplicate,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/watermark", summary="Add text or image watermark to PDF/DOCX/DOC")
+async def add_watermark(payload: WatermarkRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc_store = request.app.state.document_store
+    doc = doc_store.get(payload.document_id, session_id)
+    wm_img = (
+        doc_store.get(payload.watermark_document_id, session_id)
+        if payload.watermark_document_id
+        else None
+    )
+    settings = request.app.state.settings
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="add-watermark",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: add_watermark_task(
+            rec,
+            doc,
+            settings,
+            kind=payload.kind,
+            text=payload.text,
+            font_size=payload.font_size,
+            color_hex=payload.color_hex,
+            opacity=payload.opacity,
+            rotation=payload.rotation,
+            position=payload.position,
+            watermark_image=wm_img,
+            image_scale_pct=payload.image_scale_pct,
+            page_target=payload.page_target,
+            page_range=payload.page_range,
             output_filename=payload.output_filename,
         ),
     )

@@ -52,8 +52,19 @@
 - [x] Verify `ruff` (0 errors), `pytest` (`25/25` passed), frontend `tsc` + `build` (`8.45s`), live E2E, and commit Phase 3B
 - [ ] **STOP and wait for user approval before Phase 3C**
 
-### 3C–3E (Pending Approval)
-- [ ] **3C:** Remaining 5 tools (`OCR Scanner`, `Compress Documents`, `Organize Documents`, `Extract Images`, `Add Watermark`) + `Extract Text Mode B` + `Searchable PDF`
+### 3C — Remaining 5 Advanced Tools & Extract Text Mode B
+- [x] Implement **OCR Scanner** (`eng`, `hin`, `guj`, preprocessing, TXT/DOCX/Searchable PDF, confidence, editable preview)
+- [x] Enable **Extract Text Mode B** (local Tesseract OCR on scanned pages only, zero duplication)
+- [x] Implement **Compress Documents** (PDF/DOCX/DOC/images without Ghostscript; honest no-savings byte copy)
+- [x] Implement **Organize Documents** (reorder, rotate, duplicate, reverse, insert blank, undo/redo)
+- [x] Implement **Extract Images** (PDF/DOCX/DOC, SHA-256 deduplication, min-size filter, ZIP + manifest)
+- [x] Implement **Add Watermark** (text/tiled & image watermarks, opacity, rotation, position, page targeting)
+- [x] Wire all 5 API routes & frontend pages; update `/api/v1/capabilities` (12/12 live!)
+- [x] Fix Tesseract user-local `tessdata` searchable PDF export (`pdf.ttf`, `configs`, `tessconfigs` + `TESSDATA_PREFIX`)
+- [x] Verify `ruff` (0 errors), `pytest` (`30/30` passed), frontend `tsc` + `build` (`12.41s`), and commit Phase 3C
+- [ ] **STOP and wait for user approval before Phase 3D**
+
+### 3D–3E (Pending Approval)
 - [ ] **3D:** Smart Replace enhancements (Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
 

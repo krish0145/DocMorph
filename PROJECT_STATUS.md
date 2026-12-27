@@ -1,39 +1,39 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3B completed & verified)_
+_Last updated: 2026-12-27 (Phase 3C completed & verified — ALL 12/12 TOOLS LIVE)_
 
 ## Current Phase
-- **Phase 3B — Universal Conversion, Word Preview & DOC/DOCX Compatibility** (Completed & Verified — awaiting user approval for **Phase 3C**)
-- **Next milestone:** Wait for user approval to begin Phase 3C (remaining 5 tools: OCR Scanner, Compress Documents, Organize Documents, Extract Images, Add Watermark).
+- **Phase 3C — Remaining Advanced Tools & OCR Mode B** (Completed & Verified — awaiting user approval for **Phase 3D**)
+- **Next milestone:** Wait for user approval to begin Phase 3D (Smart Replace enhancements: Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing).
 
-## Feature Status Matrix (Honest)
-| # | Feature | Phase | Status | Formats Verified |
+## Feature Status Matrix (12 / 12 Live!)
+| # | Feature | Formats Verified | Engine | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace | Phase 2/3B | **Live** | `.pdf` (true redaction), `.docx` (OOXML XML), `.doc` (LibreOffice→DOCX) |
-| 2 | Extract Text | Phase 2/3B | **Live** (Modes A & C; Mode B in 3C) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` |
-| 3 | OCR Scanner | Phase 3C | Planned | Tesseract `eng`/`hin`/`guj` ready |
-| 4 | Remove Pages | Phase 2/3B | **Live** | `.pdf` (native), `.docx`/`.doc` (explicit PDF export) |
-| 5 | Merge Documents | Phase 2/3B | **Live** (mixed-format!) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images → `.pdf` |
-| 6 | Split Documents | Phase 2/3B | **Live** | `.pdf`, `.docx`, `.doc` → `.pdf` / `.zip` |
-| 7 | Convert Files | Phase 3B | **Live** (searchable PDF in 3C) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`/`.tiff` |
-| 8 | Compress Documents | Phase 3C | Planned | — |
-| 9 | Organize Documents | Phase 3C | Planned | — |
-| 10 | Extract Images | Phase 3C | Planned | — |
-| 11 | Add Watermark | Phase 3C | Planned | — |
-| 12 | Live Document Preview | Phase 2/3B | **Live** | `.pdf` (native PDF.js), `.docx`/`.doc` (LibreOffice→temp PDF) |
+| 1 | Smart Replace | `.pdf`, `.docx`, `.doc` | True PDF redaction + OOXML XML + LO | **Live** |
+| 2 | Extract Text | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | Modes A, **B (OCR!)**, C | **Live** |
+| 3 | OCR Scanner | `.pdf`, `.doc`, `.png`, `.jpg`, `.tiff`, `.webp` | Tesseract (`eng`, `hin`, `guj`) + OpenCV | **Live** |
+| 4 | Remove Pages | `.pdf`, `.docx`, `.doc` | PyMuPDF + LO (explicit PDF export) | **Live** |
+| 5 | Merge Documents | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | PyMuPDF + LO mixed merge | **Live** |
+| 6 | Split Documents | `.pdf`, `.docx`, `.doc` | 6 modes + ZIP export | **Live** |
+| 7 | Convert Files | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | `pdf2docx`, LO, PyMuPDF, Pillow, ReportLab | **Live** |
+| 8 | Compress Documents | `.pdf`, `.docx`, `.doc`, `.png`, `.jpg`, `.webp` | PyMuPDF + Pillow (NO Ghostscript) | **Live** |
+| 9 | Organize Documents | `.pdf`, `.docx`, `.doc` | Reorder, rotate, duplicate, blank + undo/redo | **Live** |
+| 10 | Extract Images | `.pdf`, `.docx`, `.doc` | Native raster + `word/media/*` + SHA-256 dedupe | **Live** |
+| 11 | Add Watermark | `.pdf`, `.docx`, `.doc`, `.png`/`.jpg` mark | ReportLab overlay + PyMuPDF | **Live** |
+| 12 | Live Document Preview | `.pdf`, `.docx`, `.doc` | Locally bundled PDF.js + LO temp PDF | **Live** |
 
 ## External Dependencies
-| Dependency | Status | Details |
+| Dependency | Status | Notes |
 | :--- | :--- | :--- |
-| Tesseract OCR | **Installed & verified** | `5.4.0.20240606`; `eng`, `hin`, `guj`, `osd` (user-local `%LOCALAPPDATA%\DocMorph\tessdata`) |
-| LibreOffice | **Installed & verified** | `26.8.4.1`; headless conversion verified |
-| Ghostscript | Not installed | Optional (per user decision) |
-| `pdf2docx` / OpenCV / NumPy | **Installed & verified** | `0.5.13` / `5.1.0.95` / `2.5.5` in `backend/.venv` |
+| Tesseract OCR | **Installed & verified** (`5.4.0.20240606`) | `eng`, `guj`, `hin`, `osd`, `pdf.ttf`, `configs`, `tessconfigs` in `%LOCALAPPDATA%\DocMorph\tessdata` |
+| LibreOffice | **Installed & verified** (`26.8.4.1`) | Isolated temp profile headless conversion |
+| Ghostscript | Not installed | Intentionally excluded per user decision |
 
-## Known Limitations
-- Word page operations (`Remove Pages`, `Split Documents`) convert via LibreOffice and export **explicit PDFs** (dynamic pagination prevents lossless editable DOCX page deletion).
-- `LibreOffice` rendering may differ slightly from Microsoft Word.
-- `TXT/MD -> PDF` uses standard Helvetica (non-Latin Unicode characters may render as `?`).
-- `PDF -> DOCX` via `pdf2docx` is best-effort for complex layouts/tables.
-- `Extract Text` Mode B & `Scanned PDF -> Searchable PDF` are scheduled for Phase 3C (OCR Scanner).
-- In-memory job/document/upload state resets on backend restart.
+## Recorded Limitations (For Final Release Improvements)
+- **Word preview formatting differences:** LibreOffice conversion to temporary PDF may shift pagination, fonts, or complex SmartArt/macros compared to Microsoft Word.
+- **Non-Latin `TXT/MD → PDF` rendering:** ReportLab currently uses standard Helvetica, so Hindi/Gujarati/non-Latin characters in `TXT/MD → PDF` render as `?`. (Embedding Noto Sans / TTF fonts is recommended in final polish.)
+- **Dynamic Word pagination:** Page-based operations on `.docx`/`.doc` (`Remove`, `Split`, `Organize`, `Watermark`) export **explicit PDFs**.
+- **OCR limitations:** Handwriting, complex equations, blurry scans, and heavy backgrounds reduce OCR accuracy.
+- **Ghostscript-free compression:** Relies on PyMuPDF object optimization + Pillow JPEG recompression; vector-heavy or already-compressed PDFs return the original file untouched (`no_savings: true`).
+- **Tesseract `pdf.ttf` note:** User-local `tessdata` directories must contain `pdf.ttf`, `configs/`, and `tessconfigs/` for searchable PDF export.
+- **In-memory registries:** Upload, document, and job records reset on backend restart.

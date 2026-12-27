@@ -110,7 +110,7 @@ export default function HomePage() {
             >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-dm-accent/30 bg-dm-accent/10 px-3.5 py-1.5 text-xs font-semibold text-dm-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Phase 2 Live · 6 Core Tools Ready · Open Source (AGPL-3.0)
+                Phase 3C Live · All 12 Tools Ready · Open Source (AGPL-3.0)
               </div>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-dm-primary sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
@@ -168,8 +168,8 @@ export default function HomePage() {
               12 Focused Document Tools
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-dm-muted sm:text-base">
-              Six core document tools are live with real backend processing. Phase 3 tools remain
-              transparently marked until implemented and verified.
+              All 12 document tools are live locally with real backend processing, universal
+              PDF/DOCX/DOC support, and zero cloud uploads.
             </p>
           </div>
 

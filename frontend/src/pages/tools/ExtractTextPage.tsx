@@ -105,11 +105,19 @@ export default function ExtractTextPage() {
               type="button"
               disabled={!hasTesseract}
               onClick={() => setMode('text_and_ocr')}
-              className="rounded-xl border border-dm-border bg-dm-secondary/30 p-4 text-left opacity-60 cursor-not-allowed"
+              className={`rounded-xl border p-4 text-left transition ${
+                !hasTesseract
+                  ? 'border-dm-border bg-dm-secondary/30 opacity-60 cursor-not-allowed'
+                  : mode === 'text_and_ocr'
+                    ? 'border-dm-accent bg-dm-accent/10'
+                    : 'border-dm-border bg-dm-secondary/50 hover:border-dm-accent/40'
+              }`}
             >
               <p className="text-sm font-semibold text-dm-primary">Mode B — Text + OCR</p>
-              <p className="mt-1 text-xs text-dm-warning">
-                Disabled until Tesseract OCR is installed &amp; enabled in Phase 3.
+              <p className="mt-1 text-xs text-dm-muted">
+                {hasTesseract
+                  ? 'Runs local Tesseract OCR only on scanned/image pages (no duplicate text).'
+                  : 'Install Tesseract OCR to enable scanned-page OCR extraction.'}
               </p>
             </button>
 

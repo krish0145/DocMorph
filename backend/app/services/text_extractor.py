@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import zipfile
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Literal
 
 import pymupdf
 from docx import Document as DocxDocument
+from PIL import Image
 
 from app.config import Settings
 from app.core.document_store import DocumentRecord
@@ -16,6 +18,7 @@ from app.core.exceptions import DependencyMissingError, ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
+from app.services.ocr_service import ocr_image_to_text_and_conf
 from app.utils.page_ranges import parse_page_selection
 
 ExtractMode = Literal["text_only", "text_and_ocr", "text_and_images"]
@@ -69,12 +72,7 @@ def extract_text_task(
     if mode == "text_and_ocr" and not tesseract_available:
         raise DependencyMissingError(
             "Tesseract OCR",
-            "Install Tesseract OCR in Phase 3 to enable Text + OCR extraction.",
-        )
-    if mode == "text_and_ocr":
-        raise DependencyMissingError(
-            "OCR Service",
-            "OCR extraction engine is scheduled for Phase 3C.",
+            "Install Tesseract OCR to enable Text + OCR extraction.",
         )
 
     if document.extension not in {".pdf", ".docx", ".doc", ".txt", ".md"}:
@@ -141,7 +139,16 @@ def extract_text_task(
                 page = doc[pno - 1]
                 text = (page.get_text("text", sort=True) or "").strip()
                 if len(text) < 15 and page.get_images(full=False):
-                    scanned_detected.append(pno)
+                    if mode == "text_and_ocr" and settings is not None:
+                        pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
+                        with Image.open(io.BytesIO(pix.tobytes("png"))) as pil_page:
+                            ocr_txt, _conf = ocr_image_to_text_and_conf(
+                                pil_page, lang="eng", settings=settings
+                            )
+                            if ocr_txt:
+                                text = ocr_txt
+                    else:
+                        scanned_detected.append(pno)
                 page_texts.append((pno, text))
 
                 if mode == "text_and_images":

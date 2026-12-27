@@ -319,14 +319,14 @@ def test_extract_text_modes_and_ocr_gate(client: TestClient) -> None:
         assert "manifest.json" in names
         assert any(n.startswith("images/") for n in names)
 
-    # Mode B: Disabled cleanly without Tesseract
+    # Mode B: Now live with local Tesseract OCR (runs cleanly on searchable PDF without error)
     job_b = client.post(
         "/api/v1/extract-text",
         json={"document_id": doc_id, "mode": "text_and_ocr"},
     ).json()
     done_b = _wait_for_job(client, job_b["job_id"])
-    assert done_b["status"] == "failed"
-    assert done_b["error_code"] == "DEPENDENCY_MISSING"
+    assert done_b["status"] == "completed"
+    assert "Hello DocMorph" in done_b["metadata"]["preview_text"]
 
 
 def test_remove_pages_and_blank_detection(client: TestClient) -> None:

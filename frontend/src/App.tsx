@@ -16,6 +16,11 @@ const RemovePagesPage = lazy(() => import('./pages/tools/RemovePagesPage'));
 const MergePdfPage = lazy(() => import('./pages/tools/MergePdfPage'));
 const SplitPdfPage = lazy(() => import('./pages/tools/SplitPdfPage'));
 const ConvertFilesPage = lazy(() => import('./pages/tools/ConvertFilesPage'));
+const OcrScannerPage = lazy(() => import('./pages/tools/OcrScannerPage'));
+const CompressDocumentsPage = lazy(() => import('./pages/tools/CompressDocumentsPage'));
+const OrganizeDocumentsPage = lazy(() => import('./pages/tools/OrganizeDocumentsPage'));
+const ExtractImagesPage = lazy(() => import('./pages/tools/ExtractImagesPage'));
+const AddWatermarkPage = lazy(() => import('./pages/tools/AddWatermarkPage'));
 const AboutPage = lazy(() => import('./pages/About/AboutPage'));
 const PrivacyPage = lazy(() => import('./pages/Privacy/PrivacyPage'));
 
@@ -52,6 +57,11 @@ export default function App() {
                     <Route path="/tools/merge-pdf" element={<MergePdfPage />} />
                     <Route path="/tools/split-pdf" element={<SplitPdfPage />} />
                     <Route path="/tools/convert-files" element={<ConvertFilesPage />} />
+                    <Route path="/tools/ocr-scanner" element={<OcrScannerPage />} />
+                    <Route path="/tools/compress-pdf" element={<CompressDocumentsPage />} />
+                    <Route path="/tools/organize-pdf" element={<OrganizeDocumentsPage />} />
+                    <Route path="/tools/extract-images" element={<ExtractImagesPage />} />
+                    <Route path="/tools/add-watermark" element={<AddWatermarkPage />} />
                     <Route path="/tools/:toolId" element={<ToolStatusPage />} />
                     <Route path="/about" element={<AboutPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />

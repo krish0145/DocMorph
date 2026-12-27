@@ -58,17 +58,8 @@ def test_capabilities_endpoint(client: TestClient) -> None:
     tools = data["tools"]
     assert len(tools) == 12
     implemented_ids = {t["id"] for t in tools if t["implemented"]}
-    assert implemented_ids == {
-        "smart-replace",
-        "extract-text",
-        "remove-pages",
-        "merge-pdf",
-        "split-pdf",
-        "live-preview",
-        "convert-files",
-    }
-    pending_phase3 = [t for t in tools if t["phase"] == 3 and t["id"] != "convert-files"]
-    assert all(not t["implemented"] and not t["available"] for t in pending_phase3)
+    assert len(implemented_ids) == 12
+    assert all(t["available"] for t in tools)
 
 
 def test_root_endpoint(client: TestClient) -> None:

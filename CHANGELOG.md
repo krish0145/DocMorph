@@ -5,6 +5,19 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-rc.1] - 2026-12-27 (Phase 3C — All 12 Tools Live)
+
+### Added
+- **OCR Scanner** (`ocr_service.py`, `POST /api/v1/ocr`, `OcrScannerPage.tsx`) supporting `eng`, `hin`, `guj`, optional OpenCV/Pillow preprocessing, confidence score, editable preview, TXT/DOCX/Searchable PDF export.
+- Enabled **Extract Text Mode B (Text + OCR)** on scanned pages without duplicating searchable text.
+- **Compress Documents** (`pdf_compressor.py`, `POST /api/v1/compress`, `CompressDocumentsPage.tsx`) for PDF, DOCX, DOC, and images **without Ghostscript**, with honest `no_savings` byte-for-byte fallback.
+- **Organize Documents** (`pdf_organizer.py`, `POST /api/v1/organize`, `OrganizeDocumentsPage.tsx`) with reorder, rotate, duplicate, reverse, blank insertion, and undo/redo.
+- **Extract Images** (`image_extractor.py`, `POST /api/v1/extract-images`, `ExtractImagesPage.tsx`) for PDF, DOCX, and DOC with SHA-256 deduplication and JSON manifest ZIP export.
+- **Add Watermark** (`watermark_service.py`, `POST /api/v1/watermark`, `AddWatermarkPage.tsx`) supporting text/tiled and PNG/JPG image watermarks across all/odd/even/range pages.
+
+### Fixed
+- Copied Tesseract `pdf.ttf`, `configs/`, and `tessconfigs/` into user-local `%LOCALAPPDATA%\DocMorph\tessdata` and used `TESSDATA_PREFIX` so searchable PDF OCR export works reliably on Windows without quoting bugs.
+
 ## [0.3.0-beta.1] - 2026-12-27 (Phase 3B — Universal Conversion & Word Support)
 
 ### Added
