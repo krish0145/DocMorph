@@ -147,8 +147,8 @@ export default function SmartReplacePage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf,.docx"
-        formatsLabel="PDF, DOCX"
+        accept=".pdf,.docx,.doc"
+        formatsLabel="PDF, DOCX, DOC (LibreOffice → PDF)"
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={doc ? [doc] : []}
         onUploaded={(docs) => {

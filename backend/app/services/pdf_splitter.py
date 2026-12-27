@@ -1,4 +1,4 @@
-"""Split PDF into single or multiple PDFs (bundled as ZIP when > 1 file)."""
+"""Split PDF, DOCX, or DOC into single/multiple PDFs (ZIP when > 1 output file)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,12 @@ from typing import Literal
 
 import pymupdf
 
+from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
+from app.services.file_converter import ensure_document_as_pdf
 from app.utils.page_ranges import parse_page_selection, parse_split_ranges
 
 SplitMode = Literal["selected", "ranges", "every_page", "every_n", "odd", "even"]
@@ -21,17 +23,34 @@ def split_pdf_task(
     job: JobRecord,
     document: DocumentRecord,
     *,
+    settings: Settings | None = None,
     mode: SplitMode,
     page_range: str | None = None,
     every_n: int = 1,
     output_filename: str | None = None,
 ) -> None:
-    if document.extension != ".pdf":
-        raise ValidationError("Split PDF supports PDF documents only.")
+    if document.extension not in {".pdf", ".docx", ".doc"}:
+        raise ValidationError("Split Documents supports PDF, DOCX, and DOC files.")
     if document.is_encrypted:
         raise ValidationError("Cannot split a password-protected PDF.", code="PASSWORD_REQUIRED")
 
-    doc = pymupdf.open(str(document.file_path))
+    if document.extension == ".pdf":
+        source_pdf = document.file_path
+        was_converted = False
+    else:
+        if settings is None:
+            raise ValidationError("Server configuration unavailable for Word conversion.")
+        job.update_progress(
+            status=JobStatus.PROCESSING,
+            stage=f"Converting {document.extension.upper()} to PDF via LibreOffice",
+        )
+        source_pdf, was_converted = ensure_document_as_pdf(document, job.work_dir, settings)
+        job.warnings.append(
+            f"Word document ({document.extension.upper()}) converted via LibreOffice before "
+            "splitting; output parts are explicit PDF files."
+        )
+
+    doc = pymupdf.open(str(source_pdf))
     stem = Path(document.filename).stem
 
     try:
@@ -67,12 +86,12 @@ def split_pdf_task(
         elif mode == "odd":
             pages = [p for p in range(1, total + 1) if p % 2 == 1]
             if not pages:
-                raise ValidationError("No odd pages exist in this PDF.")
+                raise ValidationError("No odd pages exist in this document.")
             groups.append((f"{stem}_odd_pages.pdf", pages))
         elif mode == "even":
             pages = [p for p in range(1, total + 1) if p % 2 == 0]
             if not pages:
-                raise ValidationError("No even pages exist in this 1-page PDF.")
+                raise ValidationError("No even pages exist in this 1-page document.")
             groups.append((f"{stem}_even_pages.pdf", pages))
         else:
             raise ValidationError(f"Unsupported split mode '{mode}'.")
@@ -105,7 +124,7 @@ def split_pdf_task(
         job.update_progress(status=JobStatus.FINALIZING, stage="Preparing download package")
 
         if len(generated) == 1:
-            part_name, part_path, page_cnt = generated[0]
+            part_name, part_path, _cnt = generated[0]
             final_name = sanitize_filename(output_filename or part_name)
             if not final_name.lower().endswith(".pdf"):
                 final_name = sanitize_filename(f"{final_name}.pdf")
@@ -128,6 +147,8 @@ def split_pdf_task(
         job.output_filename = final_name
         job.output_media_type = media_type
         job.metadata = {
+            "source_format": document.extension,
+            "converted_to_pdf": was_converted,
             "mode": mode,
             "original_pages": total,
             "output_files_count": len(generated),

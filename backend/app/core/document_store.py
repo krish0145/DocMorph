@@ -142,7 +142,16 @@ def inspect_document(
                 code="CORRUPTED_DOCX",
             ) from exc
 
-    if extension == ".txt":
+    if extension == ".doc":
+        return (
+            0,
+            False,
+            False,
+            [],
+            {"requires_libreoffice": True, "legacy_word": True},
+        )
+
+    if extension in {".txt", ".md"}:
         return 1, False, True, [], {}
 
     return 1, False, False, [], {}

@@ -8,7 +8,7 @@ import { ResultsPanel } from '../../components/results/ResultsPanel';
 import { LivePreview } from '../../components/preview/LivePreview';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
 import { useJobMonitor } from '../../hooks/useJobMonitor';
-import { cancelJob, deleteDocument, getDocumentFileUrl, startSplitPdf } from '../../services/api';
+import { cancelJob, deleteDocument, getDocumentPreviewPdfUrl, startSplitPdf } from '../../services/api';
 import type { DocumentInfo } from '../../types/api';
 
 const TOOL = TOOLS.find((t) => t.id === 'split-pdf')!;
@@ -66,8 +66,8 @@ export default function SplitPdfPage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf"
-        formatsLabel="PDF"
+        accept=".pdf,.docx,.doc"
+        formatsLabel="PDF (native), DOCX/DOC (exports PDF)"
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={doc ? [doc] : []}
         onUploaded={(docs) => {
@@ -178,8 +178,8 @@ export default function SplitPdfPage() {
 
       {doc && !doc.is_encrypted && (
         <LivePreview
-          url={previewUrl ?? getDocumentFileUrl(doc.document_id)}
-          title="Split PDF Preview"
+          url={previewUrl ?? getDocumentPreviewPdfUrl(doc.document_id)}
+          title="Split Document Preview"
         />
       )}
     </ToolPageShell>

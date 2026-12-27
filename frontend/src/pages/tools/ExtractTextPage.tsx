@@ -67,8 +67,8 @@ export default function ExtractTextPage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf,.docx,.txt"
-        formatsLabel="PDF, DOCX, TXT"
+        accept=".pdf,.docx,.doc,.txt,.md"
+        formatsLabel="PDF, DOCX, DOC, TXT, MD"
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={doc ? [doc] : []}
         onUploaded={(docs) => {

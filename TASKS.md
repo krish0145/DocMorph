@@ -42,9 +42,18 @@
 - [x] Verify `ruff` (0 errors) & `pytest` (`20/20` passed) & commit Phase 3A
 - [ ] **STOP and wait for user approval (and LibreOffice admin install) before Phase 3B**
 
-### 3B–3E (Pending Approval)
-- [ ] **3B:** Universal conversion, Word Live Preview (LibreOffice -> PDF.js), DOC/DOCX compatibility layer
-- [ ] **3C:** Remaining 6 tools (`OCR Scanner`, `Convert Files`, `Compress Documents`, `Organize Documents`, `Extract Images`, `Add Watermark`)
+### 3B — Universal Conversion, Word Preview & Compatibility
+- [x] Verify LibreOffice `26.8.4.1` headless DOCX→PDF conversion & `capabilities` API detection
+- [x] Install official `hin` & `guj` `tessdata_fast` packs locally (`%LOCALAPPDATA%\DocMorph\tessdata`) & verify `eng`/`hin`/`guj`/`osd`
+- [x] Implement `backend/app/services/file_converter.py` + `POST /api/v1/convert`
+- [x] Implement universal `/documents/{id}/preview-pdf` (LibreOffice→cached temp PDF→PDF.js) + thumbnail/blank support for `.docx`/`.doc`
+- [x] Extend Smart Replace, Extract Text, Remove Pages, Merge Documents (mixed-format!), and Split Documents for `.docx`/`.doc`
+- [x] Build `ConvertFilesPage.tsx` & update `LivePreviewPage`, `RemovePagesPage`, `MergePdfPage`, `SplitPdfPage`, `SmartReplacePage`, `ExtractTextPage`, `tools.ts`
+- [x] Verify `ruff` (0 errors), `pytest` (`25/25` passed), frontend `tsc` + `build` (`8.45s`), live E2E, and commit Phase 3B
+- [ ] **STOP and wait for user approval before Phase 3C**
+
+### 3C–3E (Pending Approval)
+- [ ] **3C:** Remaining 5 tools (`OCR Scanner`, `Compress Documents`, `Organize Documents`, `Extract Images`, `Add Watermark`) + `Extract Text Mode B` + `Searchable PDF`
 - [ ] **3D:** Smart Replace enhancements (Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
 

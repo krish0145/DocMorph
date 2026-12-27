@@ -123,6 +123,10 @@ export function getDocumentFileUrl(documentId: string): string {
   return `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(documentId)}/file`;
 }
 
+export function getDocumentPreviewPdfUrl(documentId: string): string {
+  return `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(documentId)}/preview-pdf`;
+}
+
 export function getDocumentThumbnailUrl(documentId: string, page: number, width = 260): string {
   return `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(documentId)}/preview?page=${page}&width=${width}`;
 }
@@ -206,6 +210,25 @@ export function startSplitPdf(payload: {
   output_filename?: string;
 }): Promise<JobRecord> {
   return fetchJson('/api/v1/split', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startConvertFiles(payload: {
+  document_ids: string[];
+  target_format: string;
+  page_range?: string;
+  dpi?: number;
+  page_size?: 'a4' | 'letter' | 'original';
+  orientation?: 'portrait' | 'landscape';
+  margin_mm?: number;
+  fit_to_page?: boolean;
+  quality?: number;
+  background_color?: string;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/convert', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

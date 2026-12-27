@@ -5,6 +5,16 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-beta.1] - 2026-12-27 (Phase 3B — Universal Conversion & Word Support)
+
+### Added
+- Verified **LibreOffice `26.8.4.1`** headless conversion (`DOCX -> PDF` & `DOCX -> DOC`).
+- Installed official **`hin`** and **`guj`** `tessdata_fast` language packs into user-local `%LOCALAPPDATA%\DocMorph\tessdata` (auto-detected by `dependencies.py`; `eng`, `guj`, `hin`, `osd` available).
+- Implemented **`Convert Files`** (`backend/app/services/file_converter.py`, `POST /api/v1/convert`, `ConvertFilesPage.tsx`) supporting PDF, DOCX, DOC, TXT, MD, PNG, JPG, JPEG, WEBP, and TIFF with explicit output format selection and native/converted badges.
+- Extended **Live Document Preview** (`/documents/{id}/preview-pdf`) to support `.docx` and `.doc` via cached isolated LibreOffice conversion with Word rendering disclaimer.
+- Extended **Smart Replace**, **Extract Text**, **Remove Pages**, **Merge Documents** (mixed-format merging!), and **Split Documents** to handle `.docx` and legacy `.doc` seamlessly while preserving all Smart Replace fixes.
+- Added `backend/tests/test_phase3b_universal.py` (`25/25` tests passing, `ruff`: 0 errors, frontend build passing).
+
 ## [0.3.0-alpha.1] - 2026-12-27 (Phase 3A — Dependencies & Format Manager)
 
 ### Added

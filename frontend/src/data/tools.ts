@@ -42,7 +42,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Flagship document-wide text replacement engine using true PDF content removal (not white rectangles) and run-preserving DOCX updates, with multi-rule conflict protection, overflow checks, and match exclusion.',
     category: 'transformation',
-    formats: ['PDF', 'DOCX'],
+    formats: ['PDF', 'DOCX', 'DOC'],
     phase: 2,
     iconName: 'Replace',
     highlights: [
@@ -78,7 +78,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Reusable PDF.js document viewer designed for large documents with virtualized thumbnails, render cancellation, keyboard navigation, and original-vs-processed comparison. No direct PDF editing.',
     category: 'transformation',
-    formats: ['PDF'],
+    formats: ['PDF', 'DOCX', 'DOC'],
     phase: 2,
     iconName: 'Eye',
     highlights: [
@@ -95,7 +95,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Flexible text extraction preserving Unicode, reading order, and paragraphs, with optional OCR for scanned pages and ZIP bundling for embedded images with a manifest.',
     category: 'extraction',
-    formats: ['PDF', 'TXT', 'MD', 'DOCX'],
+    formats: ['PDF', 'DOCX', 'DOC', 'TXT', 'MD'],
     phase: 2,
     iconName: 'FileText',
     highlights: [
@@ -148,7 +148,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Select pages individually, by odd/even/invert controls, or using range expressions like 2-5,8,10-12. Prevents zero-page exports and verifies every page number.',
     category: 'organization',
-    formats: ['PDF'],
+    formats: ['PDF', 'DOCX', 'DOC'],
     phase: 2,
     iconName: 'FileMinus2',
     highlights: [
@@ -159,13 +159,13 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'merge-pdf',
-    name: 'Merge PDF',
+    name: 'Merge Documents',
     shortDescription:
-      'Combine up to 50 PDF files in any order with accessible reordering, size totals, and optional bookmark preservation.',
+      'Combine up to 50 PDF, Word, text, or image files in any order with accessible reordering and bookmarks.',
     detailedDescription:
-      'Drag-and-drop or keyboard-reorder multiple PDFs while keeping original page dimensions and orientations intact. Gracefully flags corrupted or encrypted files.',
+      'Drag-and-drop or keyboard-reorder PDFs, DOCX, DOC, TXT, MD, and images into a single PDF while preserving original page dimensions and orientations.',
     category: 'organization',
-    formats: ['PDF'],
+    formats: ['PDF', 'DOCX', 'DOC', 'IMG'],
     phase: 2,
     iconName: 'Merge',
     highlights: [
@@ -176,13 +176,13 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'split-pdf',
-    name: 'Split PDF',
+    name: 'Split Documents',
     shortDescription:
-      'Split by custom ranges, every page, every N pages, odd/even, or extract selected pages into a single PDF.',
+      'Split PDF or Word documents by custom ranges, every page, every N pages, odd/even, or selected pages.',
     detailedDescription:
-      'Six flexible splitting modes with thumbnail previews, strict range validation, individual file downloads, and combined ZIP export.',
+      'Six flexible splitting modes with thumbnail previews, strict range validation, individual file downloads, and combined ZIP export (Word files converted explicitly via LibreOffice).',
     category: 'organization',
-    formats: ['PDF', 'ZIP'],
+    formats: ['PDF', 'DOCX', 'DOC', 'ZIP'],
     phase: 2,
     iconName: 'Scissors',
     highlights: [
@@ -216,7 +216,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Unified local conversion center supporting PDF-to-TXT/DOCX/JPG/PNG, Image(s)-to-PDF, TXT-to-PDF, DOCX-to-PDF (requires LibreOffice), and Scanned-to-Searchable PDF (requires Tesseract).',
     category: 'conversion',
-    formats: ['PDF', 'DOCX', 'TXT', 'JPG', 'PNG'],
+    formats: ['PDF', 'DOCX', 'DOC', 'TXT', 'MD', 'IMG'],
     phase: 3,
     iconName: 'ArrowLeftRight',
     highlights: [

@@ -1,15 +1,63 @@
-"""Document metadata, preview thumbnails, file streaming, and blank-page detection."""
+"""Document metadata, universal PDF/Word preview rendering, streaming, and blank detection."""
 
 from __future__ import annotations
+
+import threading
+from pathlib import Path
 
 import pymupdf
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 
+from app.config import Settings
+from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
+from app.core.format_manager import convert_with_libreoffice
 from app.core.session import get_session_id
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
+_preview_locks_guard = threading.Lock()
+_preview_locks: dict[str, threading.Lock] = {}
+
+
+def _get_doc_lock(document_id: str) -> threading.Lock:
+    with _preview_locks_guard:
+        lock = _preview_locks.get(document_id)
+        if lock is None:
+            lock = threading.Lock()
+            _preview_locks[document_id] = lock
+        return lock
+
+
+def _ensure_preview_pdf(record: DocumentRecord, settings: Settings) -> tuple[Path, bool]:
+    """Return a PDF path for previewing PDF/DOCX/DOC (cached in isolated doc dir)."""
+    if record.extension == ".pdf":
+        return record.file_path, False
+    if record.extension not in {".docx", ".doc"}:
+        raise ValidationError(
+            "PDF preview conversion applies to PDF, DOCX, and DOC files.",
+            code="UNSUPPORTED_PREVIEW",
+        )
+
+    lock = _get_doc_lock(record.document_id)
+    with lock:
+        cached = record.work_dir / "_preview.pdf"
+        if cached.exists() and cached.stat().st_size > 0:
+            return cached, True
+
+        preview_dir = record.work_dir / "_preview_tmp"
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        out_pdf = convert_with_libreoffice(
+            record.file_path, "pdf", preview_dir, settings, timeout_seconds=120
+        )
+        out_pdf.replace(cached)
+        # Update accurate rendered page count on the record
+        pdf_doc = pymupdf.open(str(cached))
+        try:
+            record.page_count = pdf_doc.page_count
+        finally:
+            pdf_doc.close()
+        return cached, True
 
 
 @router.get("/{document_id}/info", summary="Get metadata for an uploaded document")
@@ -19,7 +67,7 @@ async def get_document_info(document_id: str, request: Request) -> dict:
     return record.to_public_dict()
 
 
-@router.get("/{document_id}/file", summary="Stream uploaded file bytes (for local PDF.js preview)")
+@router.get("/{document_id}/file", summary="Stream original uploaded file bytes")
 async def stream_document_file(document_id: str, request: Request) -> FileResponse:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
@@ -31,7 +79,28 @@ async def stream_document_file(document_id: str, request: Request) -> FileRespon
     )
 
 
-@router.get("/{document_id}/preview", summary="Render a single PDF page thumbnail as PNG")
+@router.get(
+    "/{document_id}/preview-pdf",
+    summary="Stream PDF preview (converts DOCX/DOC via LibreOffice to cached temp PDF)",
+)
+async def stream_preview_pdf(document_id: str, request: Request) -> FileResponse:
+    session_id = get_session_id(request)
+    record = request.app.state.document_store.get(document_id, session_id)
+    if record.is_encrypted:
+        raise ValidationError(
+            "Cannot preview a password-protected PDF without unlocking it.",
+            code="PASSWORD_REQUIRED",
+        )
+    pdf_path, converted = _ensure_preview_pdf(record, request.app.state.settings)
+    headers = {
+        "Content-Disposition": f'inline; filename="{Path(record.filename).stem}_preview.pdf"',
+        "X-DocMorph-Converted": "true" if converted else "false",
+        "X-DocMorph-Page-Count": str(record.page_count),
+    }
+    return FileResponse(path=pdf_path, media_type="application/pdf", headers=headers)
+
+
+@router.get("/{document_id}/preview", summary="Render a single page thumbnail as PNG")
 async def preview_document_page(
     document_id: str,
     request: Request,
@@ -40,18 +109,14 @@ async def preview_document_page(
 ) -> Response:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
-    if record.extension != ".pdf":
-        raise ValidationError(
-            "Page thumbnail preview is only available for PDF files.",
-            code="UNSUPPORTED_PREVIEW",
-        )
     if record.is_encrypted:
         raise ValidationError(
             "Cannot preview a password-protected PDF without unlocking it.",
             code="PASSWORD_REQUIRED",
         )
+    pdf_path, _converted = _ensure_preview_pdf(record, request.app.state.settings)
 
-    doc = pymupdf.open(str(record.file_path))
+    doc = pymupdf.open(str(pdf_path))
     try:
         if page > doc.page_count:
             raise ValidationError(
@@ -72,17 +137,18 @@ async def preview_document_page(
     )
 
 
-@router.get("/{document_id}/blank-pages", summary="Detect potentially blank pages in a PDF")
+@router.get("/{document_id}/blank-pages", summary="Detect potentially blank pages in a document")
 async def detect_blank_pages(document_id: str, request: Request) -> dict:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
-    if record.extension != ".pdf":
-        raise ValidationError("Blank page detection only applies to PDF files.")
+    if record.extension not in {".pdf", ".docx", ".doc"}:
+        raise ValidationError("Blank page detection applies to PDF, DOCX, and DOC files.")
     if record.is_encrypted:
         raise ValidationError("Cannot inspect a password-protected PDF.", code="PASSWORD_REQUIRED")
 
+    pdf_path, converted = _ensure_preview_pdf(record, request.app.state.settings)
     blank_pages: list[int] = []
-    doc = pymupdf.open(str(record.file_path))
+    doc = pymupdf.open(str(pdf_path))
     try:
         for idx in range(doc.page_count):
             page = doc[idx]
@@ -90,18 +156,24 @@ async def detect_blank_pages(document_id: str, request: Request) -> dict:
                 continue
             if page.get_images(full=False):
                 continue
-            # Check drawings / vector ink conservatively
             if len(page.get_drawings()) > 2:
                 continue
             blank_pages.append(idx + 1)
     finally:
         doc.close()
 
-    return {"document_id": document_id, "blank_pages": blank_pages, "count": len(blank_pages)}
+    return {
+        "document_id": document_id,
+        "blank_pages": blank_pages,
+        "count": len(blank_pages),
+        "converted_preview": converted,
+    }
 
 
 @router.delete("/{document_id}", summary="Delete an uploaded document immediately")
 async def delete_document(document_id: str, request: Request) -> dict:
     session_id = get_session_id(request)
     request.app.state.document_store.delete(document_id, session_id)
+    with _preview_locks_guard:
+        _preview_locks.pop(document_id, None)
     return {"deleted": True, "document_id": document_id}

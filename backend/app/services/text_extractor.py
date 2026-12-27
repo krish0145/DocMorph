@@ -10,8 +10,10 @@ from typing import Literal
 import pymupdf
 from docx import Document as DocxDocument
 
+from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import DependencyMissingError, ValidationError
+from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
 from app.utils.page_ranges import parse_page_selection
@@ -61,6 +63,7 @@ def extract_text_task(
     page_range: str | None = None,
     include_page_separators: bool = True,
     tesseract_available: bool = False,
+    settings: Settings | None = None,
     output_filename: str | None = None,
 ) -> None:
     if mode == "text_and_ocr" and not tesseract_available:
@@ -71,11 +74,11 @@ def extract_text_task(
     if mode == "text_and_ocr":
         raise DependencyMissingError(
             "OCR Service",
-            "OCR extraction engine is scheduled for Phase 3.",
+            "OCR extraction engine is scheduled for Phase 3C.",
         )
 
-    if document.extension not in {".pdf", ".docx", ".txt"}:
-        raise ValidationError("Extract Text supports PDF, DOCX, and TXT files.")
+    if document.extension not in {".pdf", ".docx", ".doc", ".txt", ".md"}:
+        raise ValidationError("Extract Text supports PDF, DOCX, DOC, TXT, and MD files.")
     if document.is_encrypted:
         raise ValidationError(
             "Cannot extract text from a password-protected PDF.", code="PASSWORD_REQUIRED"
@@ -87,12 +90,20 @@ def extract_text_task(
     images_dir = job.work_dir / "images"
     scanned_detected: list[int] = []
 
-    if document.extension == ".txt":
+    if document.extension in {".txt", ".md"}:
         content = document.file_path.read_text(encoding="utf-8", errors="replace")
         page_texts.append((1, content))
         job.update_progress(total_pages=1, processed_pages=1)
-    elif document.extension == ".docx":
-        docx = DocxDocument(str(document.file_path))
+    elif document.extension in {".docx", ".doc"}:
+        docx_source = document.file_path
+        if document.extension == ".doc":
+            if settings is None:
+                raise ValidationError("Server settings unavailable for .DOC conversion.")
+            docx_source = convert_with_libreoffice(
+                document.file_path, "docx", job.work_dir, settings
+            )
+            job.warnings.append("Legacy .DOC converted to .DOCX via LibreOffice for extraction.")
+        docx = DocxDocument(str(docx_source))
         paragraphs = [p.text for p in docx.paragraphs if p.text.strip()]
         for table in docx.tables:
             for row in table.rows:

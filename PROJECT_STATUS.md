@@ -1,43 +1,39 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3A completed — awaiting LibreOffice admin install & Phase 3B approval)_
+_Last updated: 2026-12-27 (Phase 3B completed & verified)_
 
 ## Current Phase
-- **Phase 3A — Dependency Setup & Centralized Format Manager** (Completed & Verified)
-- **Next milestone:** Wait for user to complete LibreOffice MSI admin install (already downloaded & SHA-256 verified) and approve **Phase 3B**.
+- **Phase 3B — Universal Conversion, Word Preview & DOC/DOCX Compatibility** (Completed & Verified — awaiting user approval for **Phase 3C**)
+- **Next milestone:** Wait for user approval to begin Phase 3C (remaining 5 tools: OCR Scanner, Compress Documents, Organize Documents, Extract Images, Add Watermark).
 
 ## Feature Status Matrix (Honest)
-| # | Feature | Phase | Backend | Frontend | Verified |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace | Phase 2 | Fixed OOXML XML traversal (all headers/footers, text boxes, SDTs, hyperlinks, nested tables, NBSP), byte-for-byte no-op copy, per-rule counts | Fixed stale result invalidation, per-rule counts, honest "No Matching Text Found" banner | Yes (`17/17 pytest` + live E2E) |
-| 2 | Extract Text | Phase 2 | Modes A & C implemented; Mode B gated on Tesseract | Implemented + Editable preview + Copy/Search | Yes (`pytest`) |
-| 3 | OCR Scanner | Phase 3 | Not started | Honest planned UI page | No |
-| 4 | Remove Pages | Phase 2 | Implemented + blank-page detection + zero-page guard | Implemented + Thumbnails + Range input | Yes (`pytest`) |
-| 5 | Merge PDF | Phase 2 | Implemented + bookmarks + reorder | Implemented + Move up/down queue | Yes (`pytest`) |
-| 6 | Split PDF | Phase 2 | 6 modes implemented + ZIP export | Implemented + Mode picker + Preview | Yes (`pytest`) |
-| 7 | Convert Files | Phase 3 | Not started | Honest planned UI page | No |
-| 8 | Compress PDF | Phase 3 | Not started | Honest planned UI page | No |
-| 9 | Organize PDF | Phase 3 | Not started | Honest planned UI page | No |
-| 10 | Extract Images | Phase 3 | Not started | Honest planned UI page | No |
-| 11 | Add Watermark | Phase 3 | Not started | Honest planned UI page | No |
-| 12 | Live Document Preview | Phase 2 | Streaming `/file` + PNG `/preview` endpoints | Locally bundled PDF.js viewer + compare mode | Yes (`pytest` + build) |
+| # | Feature | Phase | Status | Formats Verified |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Smart Replace | Phase 2/3B | **Live** | `.pdf` (true redaction), `.docx` (OOXML XML), `.doc` (LibreOffice→DOCX) |
+| 2 | Extract Text | Phase 2/3B | **Live** (Modes A & C; Mode B in 3C) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` |
+| 3 | OCR Scanner | Phase 3C | Planned | Tesseract `eng`/`hin`/`guj` ready |
+| 4 | Remove Pages | Phase 2/3B | **Live** | `.pdf` (native), `.docx`/`.doc` (explicit PDF export) |
+| 5 | Merge Documents | Phase 2/3B | **Live** (mixed-format!) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images → `.pdf` |
+| 6 | Split Documents | Phase 2/3B | **Live** | `.pdf`, `.docx`, `.doc` → `.pdf` / `.zip` |
+| 7 | Convert Files | Phase 3B | **Live** (searchable PDF in 3C) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`/`.tiff` |
+| 8 | Compress Documents | Phase 3C | Planned | — |
+| 9 | Organize Documents | Phase 3C | Planned | — |
+| 10 | Extract Images | Phase 3C | Planned | — |
+| 11 | Add Watermark | Phase 3C | Planned | — |
+| 12 | Live Document Preview | Phase 2/3B | **Live** | `.pdf` (native PDF.js), `.docx`/`.doc` (LibreOffice→temp PDF) |
 
-## External Optional Dependencies
-| Dependency | Status | Required For |
+## External Dependencies
+| Dependency | Status | Details |
 | :--- | :--- | :--- |
-| Tesseract OCR | **Installed & verified** (`5.4.0.20240606`; `eng`, `osd` — `hin`/`guj` not bundled in default installer) | Extract Text Mode B, OCR Scanner, scanned PDF OCR |
-| LibreOffice | **MSI downloaded & SHA-256 verified** (`26.8.4.1`; blocked on UAC admin privilege for silent MSI install) | DOCX/DOC preview & conversion, legacy `.doc` support |
-| Ghostscript | Not installed (kept optional per user decision) | Optional advanced PDF compression engine |
-| `pdf2docx` | **Installed & verified** (`0.5.13` in `backend/.venv`) | `PDF -> DOCX` conversion |
-| `opencv-python-headless` | **Installed & verified** (`5.1.0.95` in `backend/.venv`) | Image preprocessing & authorized OCR-assisted editing |
-
-## Licensing
-- `LICENSE` now contains the complete verbatim GNU Affero General Public License v3 (`AGPL-3.0-or-later`) text with DocMorph copyright notice.
-- `THIRD_PARTY_LICENSES.md` tracks all dependencies (`pdfjs-dist` Apache-2.0 added in Phase 2).
+| Tesseract OCR | **Installed & verified** | `5.4.0.20240606`; `eng`, `hin`, `guj`, `osd` (user-local `%LOCALAPPDATA%\DocMorph\tessdata`) |
+| LibreOffice | **Installed & verified** | `26.8.4.1`; headless conversion verified |
+| Ghostscript | Not installed | Optional (per user decision) |
+| `pdf2docx` / OpenCV / NumPy | **Installed & verified** | `0.5.13` / `5.1.0.95` / `2.5.5` in `backend/.venv` |
 
 ## Known Limitations
-- In-memory upload, document, and job registries do not persist across backend restarts.
-- Smart Replace PDF maps source font families to standard PDF Base-14 fonts (Helvetica/Times/Courier); exact embedded subset fonts and non-Latin Unicode scripts may substitute/omit glyphs and are warned.
-- Smart Replace skips rotated text and scanned image regions safely (no destructive image editing).
-- Extract Text Mode B (Text + OCR) stays disabled until Tesseract OCR is installed.
-- `VITE_GITHUB_URL` remains an empty placeholder until the public GitHub repository is created.
+- Word page operations (`Remove Pages`, `Split Documents`) convert via LibreOffice and export **explicit PDFs** (dynamic pagination prevents lossless editable DOCX page deletion).
+- `LibreOffice` rendering may differ slightly from Microsoft Word.
+- `TXT/MD -> PDF` uses standard Helvetica (non-Latin Unicode characters may render as `?`).
+- `PDF -> DOCX` via `pdf2docx` is best-effort for complex layouts/tables.
+- `Extract Text` Mode B & `Scanned PDF -> Searchable PDF` are scheduled for Phase 3C (OCR Scanner).
+- In-memory job/document/upload state resets on backend restart.

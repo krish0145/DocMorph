@@ -1,4 +1,4 @@
-"""Remove selected pages from a PDF safely while preventing zero-page output."""
+"""Remove selected pages from PDF, DOCX, or DOC safely (explicit PDF export for Word)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,12 @@ from pathlib import Path
 
 import pymupdf
 
+from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
+from app.services.file_converter import ensure_document_as_pdf
 from app.utils.page_ranges import parse_page_selection
 
 
@@ -17,16 +19,33 @@ def remove_pages_task(
     job: JobRecord,
     document: DocumentRecord,
     *,
+    settings: Settings | None = None,
     pages_to_remove: list[int] | None = None,
     page_range: str | None = None,
     output_filename: str | None = None,
 ) -> None:
-    if document.extension != ".pdf":
-        raise ValidationError("Remove Pages supports PDF documents only.")
+    if document.extension not in {".pdf", ".docx", ".doc"}:
+        raise ValidationError("Remove Pages supports PDF, DOCX, and DOC documents.")
     if document.is_encrypted:
         raise ValidationError("Cannot modify a password-protected PDF.", code="PASSWORD_REQUIRED")
 
-    doc = pymupdf.open(str(document.file_path))
+    if document.extension == ".pdf":
+        source_pdf = document.file_path
+        was_converted = False
+    else:
+        if settings is None:
+            raise ValidationError("Server configuration unavailable for Word conversion.")
+        job.update_progress(
+            status=JobStatus.PROCESSING,
+            stage=f"Converting {document.extension.upper()} to PDF via LibreOffice",
+        )
+        source_pdf, was_converted = ensure_document_as_pdf(document, job.work_dir, settings)
+        job.warnings.append(
+            f"Word document ({document.extension.upper()}) has dynamic pagination. "
+            "Pages were rendered via LibreOffice and exported explicitly as PDF."
+        )
+
+    doc = pymupdf.open(str(source_pdf))
     try:
         total = doc.page_count
         remove_set: set[int] = set()
@@ -47,7 +66,7 @@ def remove_pages_task(
         keep_indices = [i for i in range(total) if (i + 1) not in remove_set]
         if not keep_indices:
             raise ValidationError(
-                "Cannot remove every page from the PDF.",
+                "Cannot remove every page from the document.",
                 code="ZERO_PAGES_BLOCKED",
                 recovery_hint="Leave at least one page remaining before exporting.",
             )
@@ -81,6 +100,9 @@ def remove_pages_task(
         job.output_filename = target_name
         job.output_media_type = "application/pdf"
         job.metadata = {
+            "source_format": document.extension,
+            "output_format": ".pdf",
+            "converted_to_pdf": was_converted,
             "original_pages": total,
             "removed_pages": sorted(remove_set),
             "removed_count": len(remove_set),

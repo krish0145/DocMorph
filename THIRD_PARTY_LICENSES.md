@@ -34,8 +34,8 @@ This document tracks every direct dependency and optional external binary, its l
 
 | Binary | License | Status on Dev Machine | Notes |
 | :--- | :--- | :--- | :--- |
-| Tesseract OCR | Apache-2.0 | **Installed** (`5.4.0.20240606`; `eng`, `osd`) | Invoked as subprocess (`shell=False`) |
-| LibreOffice (`soffice`) | MPL-2.0 | MSI downloaded & SHA-256 verified (needs user admin install) | Invoked as subprocess (`shell=False`) with isolated profile |
+| Tesseract OCR | Apache-2.0 | **Installed** (`5.4.0.20240606`; `eng`, `hin`, `guj`, `osd` via `%LOCALAPPDATA%\DocMorph\tessdata`) | Invoked as subprocess (`shell=False`) |
+| LibreOffice (`soffice`) | MPL-2.0 | **Installed** (`26.8.4.1`; headless conversion verified) | Invoked as subprocess (`shell=False`) with isolated profile |
 | Ghostscript (`gs`/`gswin64c`) | **AGPL-3.0** (dual commercial) | Not installed (kept optional per user decision) | Compatible with AGPL-3.0-or-later |
 
 ## Frontend JavaScript Dependencies (`frontend/package.json`)

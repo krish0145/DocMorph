@@ -28,8 +28,10 @@ from typing import Any
 import pymupdf
 from docx import Document as DocxDocument
 
+from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
+from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
 from app.utils.page_ranges import parse_page_selection
@@ -841,10 +843,26 @@ def _apply_docx_replacements(
     }
 
 
+def _ensure_doc_as_docx(document: DocumentRecord, settings: Settings | None) -> Path:
+    """Convert legacy .doc to cached .docx inside isolated doc dir so analyze/apply match."""
+    cached = document.work_dir / "_converted_from_doc.docx"
+    if cached.exists() and cached.stat().st_size > 0:
+        return cached
+    if settings is None:
+        raise ValidationError("Server configuration unavailable for .DOC conversion.")
+    tmp_dir = document.work_dir / "_doc_conv_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    out = convert_with_libreoffice(document.file_path, "docx", tmp_dir, settings)
+    out.replace(cached)
+    return cached
+
+
 def analyze_document_matches(
     document: DocumentRecord,
     rules: list[ReplaceRule],
     page_range: str | None = None,
+    *,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
     if not rules or all(not r.find_text for r in rules):
         raise ValidationError("Add at least one replacement rule with text to find.")
@@ -862,7 +880,16 @@ def analyze_document_matches(
         return _analyze_pdf(document.file_path, rules, selected)
     if document.extension == ".docx":
         return _analyze_docx(document.file_path, rules)
-    raise ValidationError("Smart Replace supports PDF and DOCX files only.")
+    if document.extension == ".doc":
+        converted_docx = _ensure_doc_as_docx(document, settings)
+        result = _analyze_docx(converted_docx, rules)
+        result["warnings"].append(
+            "Legacy .DOC converted to .DOCX via LibreOffice for inspection; "
+            "output will be exported as .DOCX."
+        )
+        result["converted_from"] = ".doc"
+        return result
+    raise ValidationError("Smart Replace supports PDF, DOCX, and DOC files.")
 
 
 def smart_replace_task(
@@ -873,6 +900,7 @@ def smart_replace_task(
     page_range: str | None = None,
     excluded_match_ids: list[str] | None = None,
     output_filename: str | None = None,
+    settings: Settings | None = None,
 ) -> None:
     if not rules or all(not r.find_text for r in rules):
         raise ValidationError("Add at least one replacement rule with text to find.")
@@ -892,5 +920,23 @@ def smart_replace_task(
         _apply_pdf_replacements(job, document, rules, selected, excluded, output_filename)
     elif document.extension == ".docx":
         _apply_docx_replacements(job, document, rules, excluded, output_filename)
+    elif document.extension == ".doc":
+        converted_docx = _ensure_doc_as_docx(document, settings)
+        proxy_record = DocumentRecord(
+            document_id=document.document_id,
+            session_owner=document.session_owner,
+            filename=f"{Path(document.filename).stem}.docx",
+            extension=".docx",
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            file_path=converted_docx,
+            work_dir=document.work_dir,
+            size_bytes=document.size_bytes,
+            page_count=document.page_count,
+        )
+        _apply_docx_replacements(job, proxy_record, rules, excluded, output_filename)
+        job.metadata["converted_from"] = ".doc"
+        job.warnings.append(
+            "Legacy .DOC input was converted via LibreOffice; downloaded output is .DOCX."
+        )
     else:
-        raise ValidationError("Smart Replace supports PDF and DOCX files only.")
+        raise ValidationError("Smart Replace supports PDF, DOCX, and DOC files.")

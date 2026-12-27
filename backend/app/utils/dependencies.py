@@ -41,10 +41,26 @@ def _package_version(dist_name: str) -> str | None:
         return None
 
 
-def _detect_tesseract_languages(tesseract_path: str) -> list[str]:
+def get_user_tessdata_dir() -> str | None:
+    """Return user-local DocMorph tessdata directory if it contains traineddata files."""
+    if os.name == "nt":
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        if local_app:
+            candidate = Path(local_app) / "DocMorph" / "tessdata"
+            if candidate.is_dir() and any(candidate.glob("*.traineddata")):
+                return str(candidate)
+    return None
+
+
+def _detect_tesseract_languages(tesseract_path: str) -> tuple[list[str], str | None]:
+    tessdata_dir = get_user_tessdata_dir()
+    args = [tesseract_path]
+    if tessdata_dir:
+        args.extend(["--tessdata-dir", tessdata_dir])
+    args.append("--list-langs")
     try:
         result = subprocess.run(
-            [tesseract_path, "--list-langs"],
+            args,
             shell=False,
             check=False,
             capture_output=True,
@@ -59,9 +75,9 @@ def _detect_tesseract_languages(tesseract_path: str) -> list[str]:
                 continue
             if " " not in line and len(line) <= 20:
                 langs.append(line)
-        return sorted(set(langs))
+        return sorted(set(langs)), tessdata_dir
     except Exception:
-        return []
+        return [], tessdata_dir
 
 
 def detect_dependencies(settings: Settings) -> dict[str, Any]:
@@ -82,7 +98,9 @@ def detect_dependencies(settings: Settings) -> dict[str, Any]:
         [],
     )
 
-    tesseract_langs = _detect_tesseract_languages(tesseract_path) if tesseract_path else []
+    tesseract_langs, tessdata_dir = (
+        _detect_tesseract_languages(tesseract_path) if tesseract_path else ([], None)
+    )
 
     python_packages = {
         "pymupdf": _package_version("PyMuPDF"),
@@ -105,6 +123,7 @@ def detect_dependencies(settings: Settings) -> dict[str, Any]:
             "tesseract": {
                 "available": tesseract_path is not None,
                 "languages": tesseract_langs,
+                "tessdata_dir_override": tessdata_dir is not None,
                 "required_for": [
                     "OCR Scanner",
                     "Extract Text (Text + OCR mode)",

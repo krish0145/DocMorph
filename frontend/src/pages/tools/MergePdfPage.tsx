@@ -73,8 +73,8 @@ export default function MergePdfPage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf"
-        formatsLabel="PDF (up to 50 files)"
+        accept=".pdf,.docx,.doc,.txt,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff"
+        formatsLabel="PDF, DOCX, DOC, TXT, MD, Images (up to 50 files)"
         multiple
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={files}

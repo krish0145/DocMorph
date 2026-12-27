@@ -65,9 +65,10 @@ def test_capabilities_endpoint(client: TestClient) -> None:
         "merge-pdf",
         "split-pdf",
         "live-preview",
+        "convert-files",
     }
-    phase3_tools = [t for t in tools if t["phase"] == 3]
-    assert all(not t["implemented"] and not t["available"] for t in phase3_tools)
+    pending_phase3 = [t for t in tools if t["phase"] == 3 and t["id"] != "convert-files"]
+    assert all(not t["implemented"] and not t["available"] for t in pending_phase3)
 
 
 def test_root_endpoint(client: TestClient) -> None:

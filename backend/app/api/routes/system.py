@@ -40,7 +40,7 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
             "convert-files",
             "Convert Files",
             3,
-            False,
+            True,
             ([] if has_libreoffice else ["libreoffice"])
             + ([] if has_tesseract else ["tesseract (for searchable PDF)"]),
         ),

@@ -15,6 +15,7 @@ const LivePreviewPage = lazy(() => import('./pages/tools/LivePreviewPage'));
 const RemovePagesPage = lazy(() => import('./pages/tools/RemovePagesPage'));
 const MergePdfPage = lazy(() => import('./pages/tools/MergePdfPage'));
 const SplitPdfPage = lazy(() => import('./pages/tools/SplitPdfPage'));
+const ConvertFilesPage = lazy(() => import('./pages/tools/ConvertFilesPage'));
 const AboutPage = lazy(() => import('./pages/About/AboutPage'));
 const PrivacyPage = lazy(() => import('./pages/Privacy/PrivacyPage'));
 
@@ -50,6 +51,7 @@ export default function App() {
                     <Route path="/tools/remove-pages" element={<RemovePagesPage />} />
                     <Route path="/tools/merge-pdf" element={<MergePdfPage />} />
                     <Route path="/tools/split-pdf" element={<SplitPdfPage />} />
+                    <Route path="/tools/convert-files" element={<ConvertFilesPage />} />
                     <Route path="/tools/:toolId" element={<ToolStatusPage />} />
                     <Route path="/about" element={<AboutPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />

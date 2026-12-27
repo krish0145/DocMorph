@@ -390,7 +390,7 @@ def resolve_libreoffice_binary(settings: Settings) -> str:
 
 def convert_with_libreoffice(
     source_path: Path,
-    target_format: Literal["pdf", "docx", "txt"],
+    target_format: Literal["pdf", "docx", "doc", "txt"],
     output_dir: Path,
     settings: Settings,
     *,

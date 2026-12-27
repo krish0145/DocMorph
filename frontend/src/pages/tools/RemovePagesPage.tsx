@@ -13,7 +13,7 @@ import {
   cancelJob,
   deleteDocument,
   detectBlankPages,
-  getDocumentFileUrl,
+  getDocumentPreviewPdfUrl,
   getDocumentThumbnailUrl,
   startRemovePages,
 } from '../../services/api';
@@ -131,8 +131,8 @@ export default function RemovePagesPage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf"
-        formatsLabel="PDF"
+        accept=".pdf,.docx,.doc"
+        formatsLabel="PDF (native), DOCX/DOC (exports PDF)"
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={doc ? [doc] : []}
         onUploaded={(docs) => {
@@ -150,6 +150,14 @@ export default function RemovePagesPage() {
 
       {doc && !doc.is_encrypted && (
         <section className="space-y-4 rounded-2xl border border-dm-border bg-dm-card p-5 sm:p-6">
+          {doc.extension !== '.pdf' && (
+            <div className="rounded-xl border border-dm-warning/40 bg-dm-warning/10 p-3 text-xs text-dm-warning">
+              Word documents ({doc.extension.toUpperCase()}) use dynamic pagination. DocMorph
+              renders pages via LibreOffice and exports an explicit <strong>PDF</strong> rather than
+              silently converting or claiming lossless DOCX page removal.
+            </div>
+          )}
+
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2">
               <button
@@ -309,7 +317,7 @@ export default function RemovePagesPage() {
 
       {previewUrl && doc && (
         <LivePreview
-          url={getDocumentFileUrl(doc.document_id)}
+          url={getDocumentPreviewPdfUrl(doc.document_id)}
           compareUrl={previewUrl}
           title="Remove Pages Output Preview"
         />
