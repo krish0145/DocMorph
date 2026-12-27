@@ -199,41 +199,22 @@ def test_smart_page_numbers_pdf_and_docx_native_fields(client: TestClient) -> No
     assert "PAGE" in ftr_xml and "NUMPAGES" in ftr_xml
 
 
-def test_authorized_image_ocr_edit_requires_ack_and_preserves_original(client: TestClient) -> None:
+def test_deferred_image_ocr_edit_endpoints_are_removed(client: TestClient) -> None:
     raw = _make_text_png("Hello 2026")
     d = _upload(client, "template.png", raw)
 
-    det = client.post(
+    r_det = client.post(
         "/api/v1/smart-replace/image-ocr/detect",
         json={"document_id": d["document_id"], "language": "eng"},
-    ).json()
-    assert det["regions_count"] >= 1
-    first = det["regions"][0]
+    )
+    assert r_det.status_code in {404, 405}
 
-    # Without authorization acknowledgment -> MUST fail!
-    j_deny = client.post(
+    r_edit = client.post(
         "/api/v1/smart-replace/image-ocr/edit",
         json={
             "document_id": d["document_id"],
-            "edits": [{**{k: first[k] for k in ("x", "y", "w", "h")}, "replacement_text": "Hi"}],
-            "acknowledged_authorized_use": False,
-        },
-    ).json()
-    s_deny = _wait(client, j_deny["job_id"])
-    assert s_deny["status"] == "failed"
-    assert s_deny["error_code"] == "AUTHORIZATION_REQUIRED"
-
-    # With explicit authorization -> succeeds and outputs PNG copy
-    j_ok = client.post(
-        "/api/v1/smart-replace/image-ocr/edit",
-        json={
-            "document_id": d["document_id"],
-            "edits": [{**{k: first[k] for k in ("x", "y", "w", "h")}, "replacement_text": "2027"}],
+            "edits": [{"x": 0, "y": 0, "w": 10, "h": 10, "replacement_text": "Hi"}],
             "acknowledged_authorized_use": True,
         },
-    ).json()
-    s_ok = _wait(client, j_ok["job_id"])
-    assert s_ok["status"] == "completed", s_ok
-    assert s_ok["metadata"]["original_preserved"] is True
-    out_bytes = client.get(f"/api/v1/jobs/{j_ok['job_id']}/download").content
-    assert out_bytes.startswith(b"\x89PNG")
+    )
+    assert r_edit.status_code in {404, 405}

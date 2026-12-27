@@ -85,7 +85,16 @@
 - [x] Smart Dates: consistent `DD/MM/YYYY` editable text inputs (`DateInput.tsx`) with `cursor: text`, auto-inserted `/` separators, optional calendar picker, and real calendar/leap-year validation (frontend + backend `parse_replacement_date`)
 - [x] Image OCR Edit: default focused review mode hiding unrelated menu/toolbar text, line/phrase OCR region grouping with wide-gap splitting, search field, `Show All Detected Text` toggle, matching region counts, rule-match suggestion prefill, and highlighted SVG bounding boxes
 - [x] Verify `ruff` (0 errors), full **`pytest` (`42/42` passed)**, frontend `tsc` + `build` (`6.85s`), live proxy probe, and commit Phase 3D.2
-- [ ] **STOP and wait for user approval before Phase 3E**
+- [x] Manual testing feedback reviewed (defer Image OCR Edit from active release)
+
+### 3D.4 — Simplify Smart Replace & Defer Image OCR Edit
+- [x] Remove Image OCR Edit tab, controls, authorization checkbox, standalone image upload, and obsolete badges from `SmartReplacePage.tsx`
+- [x] Arrange remaining 3 Smart Replace tabs evenly (**Text Replace**, **Smart Dates**, **Page Numbers**) while preserving `DateInput` (`DD/MM/YYYY`), Undo/Redo, Reset, Analyze All, unified Review, Apply All, single Download, and Live Preview
+- [x] Remove unused Image OCR Edit service (`image_text_editor.py`), panel (`ImageOcrEditPanel.tsx`), backend API endpoints (`/smart-replace/image-ocr/*`, `/smart-replace/workspace/*/images*`, `/smart-replace/workspace/image-ocr/detect`), and format rules
+- [x] Keep standalone **OCR Scanner** (`eng`, `hin`, `guj`), **Extract Text Mode B**, **Searchable PDF**, **Extract Images**, Tesseract, and OpenCV fully functional (12/12 tools live)
+- [x] Record deferred feature, preserved Git commits (`15bad28`, `888e1f9`, `af0f3ac`), and restoration instructions in continuity docs
+- [x] Verify full backend `pytest` (**`40/40` passed**), `ruff` (0 errors), frontend `tsc` + `build` (`7.37s`), live proxy probe, and commit Phase 3D.4
+- [ ] **STOP and wait for user manual testing before Phase 3E**
 
 ### 3E (Pending Approval)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix

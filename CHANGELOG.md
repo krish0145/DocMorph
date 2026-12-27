@@ -5,6 +5,25 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-rc.5] - 2026-12-27 (Phase 3D.4 — Simplify Smart Replace & Defer Image OCR Edit)
+
+### Removed / Deferred
+- Removed experimental **Image OCR Edit** from the active Smart Replace release and deferred it to a future post-launch roadmap item. Preserved in Git history at commits `15bad28`, `888e1f9`, and `af0f3ac` (see `PROJECT_STATUS.md` for restoration commands).
+- Removed `backend/app/services/image_text_editor.py`, `frontend/src/components/smart-replace/ImageOcrEditPanel.tsx`, and endpoints:
+  - `POST /api/v1/smart-replace/image-ocr/detect`
+  - `POST /api/v1/smart-replace/image-ocr/edit`
+  - `GET /api/v1/smart-replace/workspace/{document_id}/images`
+  - `GET /api/v1/smart-replace/workspace/{document_id}/images/{image_key}`
+  - `POST /api/v1/smart-replace/workspace/image-ocr/detect`
+- Removed standalone image formats (`.png`, `.jpg`, `.jpeg`, `.webp`) from `smart-replace` rules in `format_manager.py`, `tools.ts`, and `SmartReplacePage.tsx` upload validation.
+
+### Improved
+- Streamlined **Smart Replace** into a clean, evenly distributed 3-tab unified workspace (**Text Replace**, **Smart Dates**, **Page Numbers**) for **PDF, DOCX, and DOC**, preserving `DD/MM/YYYY` auto-formatting, leap-year validation, calendar picker, Undo/Redo, Reset Changes, conflict detection, unified review, single export, and byte-for-byte no-op preservation.
+- All standalone OCR features (**OCR Scanner** with `eng`/`hin`/`guj`, **Extract Text Mode B**, **Searchable PDF**, **Extract Images**) and all **12 main tools** remain fully functional.
+
+### Verification
+- Full backend `pytest`: `40/40` passed (`78.82s`). Backend `ruff check app tests`: 0 errors. Frontend `tsc --noEmit && vite build`: passed (`7.37s`). Live Vite proxy E2E probe passed (12/12 tools, removed endpoints return `404`, combined PDF Text + Date + Page Numbers verified).
+
 ## [0.3.0-rc.4] - 2026-12-27 (Phase 3D.2 — Smart Replace UX Refinements)
 
 ### Improved

@@ -367,112 +367,11 @@ export function startPageNumbers(payload: {
   });
 }
 
-export function detectImageOcrRegions(payload: {
-  document_id: string;
-  language?: string;
-}): Promise<{
-  document_id: string;
-  filename: string;
-  language: string;
-  image_width: number;
-  image_height: number;
-  regions_count: number;
-  warnings: string[];
-  regions: Array<{
-    region_id: string;
-    text: string;
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    confidence: number;
-    low_confidence: boolean;
-  }>;
-}> {
-  return fetchJson('/api/v1/smart-replace/image-ocr/detect', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function startImageOcrEdit(payload: {
-  document_id: string;
-  edits: Array<{ x: number; y: number; w: number; h: number; replacement_text: string }>;
-  acknowledged_authorized_use: boolean;
-  output_filename?: string;
-}): Promise<JobRecord> {
-  return fetchJson('/api/v1/smart-replace/image-ocr/edit', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export interface DiscoveredImage {
-  image_key: string;
-  source_type: 'pdf' | 'docx' | 'image';
-  pages: number[];
-  occurrences: number;
-  is_shared: boolean;
-  width: number;
-  height: number;
-  format: string;
-  size_bytes: number;
-  has_alpha: boolean;
-  sha256: string;
-}
-
-export function discoverWorkspaceImages(documentId: string): Promise<{
-  document_id: string;
-  document_type: string;
-  images_count: number;
-  images: DiscoveredImage[];
-  warnings: string[];
-}> {
-  return fetchJson(`/api/v1/smart-replace/workspace/${encodeURIComponent(documentId)}/images`);
-}
-
-export function getWorkspaceImageUrl(documentId: string, imageKey: string): string {
-  return `${API_BASE_URL}/api/v1/smart-replace/workspace/${encodeURIComponent(documentId)}/images/${encodeURIComponent(imageKey)}`;
-}
-
-export function detectWorkspaceImageOcr(payload: {
-  document_id: string;
-  image_key: string;
-  language?: string;
-}): Promise<{
-  document_id: string;
-  image_key: string;
-  language: string;
-  image_width: number;
-  image_height: number;
-  regions_count: number;
-  raw_word_count?: number;
-  sensitivity: { risk_level: string; flagged_categories: string[]; image_edit_blocked: boolean };
-  warnings: string[];
-  regions: Array<{
-    region_id: string;
-    text: string;
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    confidence: number;
-    low_confidence: boolean;
-    word_count?: number;
-  }>;
-}> {
-  return fetchJson('/api/v1/smart-replace/workspace/image-ocr/detect', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export function analyzeSmartReplaceWorkspace(payload: {
   document_id: string;
   text_rules: Array<Record<string, unknown>>;
   date_rules: Array<Record<string, unknown>>;
   page_numbers: Record<string, unknown> | null;
-  image_edits: Array<Record<string, unknown>>;
   page_range?: string;
 }): Promise<{
   document_id: string;
@@ -488,14 +387,6 @@ export function analyzeSmartReplaceWorkspace(payload: {
     count: number;
     pages: number[];
     locations: string[];
-  }>;
-  image_edits_summary: Array<{
-    image_key: string;
-    edits_count: number;
-    is_shared: boolean;
-    occurrences: number;
-    status: string;
-    reason: string | null;
   }>;
   page_numbers_enabled: boolean;
   conflicts: string[];
@@ -513,8 +404,6 @@ export function applySmartReplaceWorkspace(payload: {
   date_rules: Array<Record<string, unknown>>;
   excluded_match_ids: string[];
   page_numbers: Record<string, unknown> | null;
-  image_edits: Array<Record<string, unknown>>;
-  acknowledged_authorized_use: boolean;
   page_range?: string;
   output_filename?: string;
 }): Promise<JobRecord> {

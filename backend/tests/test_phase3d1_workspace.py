@@ -192,52 +192,50 @@ def test_unified_workspace_docx_native_output_and_noop_preservation(client: Test
     assert "PAGE" in all_xml
 
 
-def test_document_image_discovery_shared_detection_and_sensitivity_block(
+def test_workspace_rejects_images_and_image_routes_are_removed(
     client: TestClient,
 ) -> None:
-    # 1. PDF with a shared template image on 2 pages
-    template_png = _make_text_png("TEMPLATE 2026")
-    pdf = pymupdf.open()
-    for _ in range(2):
-        pdf.new_page().insert_image(pymupdf.Rect(50, 50, 500, 140), stream=template_png)
-    d_pdf = _upload(client, "shared.pdf", pdf.tobytes())
-    pdf.close()
+    png_bytes = _make_text_png("TEMPLATE 2026")
+    d_img = _upload(client, "standalone.png", png_bytes)
 
-    disc = client.get(f"/api/v1/smart-replace/workspace/{d_pdf['document_id']}/images").json()
-    assert disc["images_count"] == 1
-    assert disc["images"][0]["is_shared"] is True
-    assert disc["images"][0]["occurrences"] == 2
-    img_key = disc["images"][0]["image_key"]
+    # Smart Replace workspace routes must reject standalone image files cleanly
+    res_an = client.post(
+        "/api/v1/smart-replace/workspace/analyze",
+        json={"document_id": d_img["document_id"], "text_rules": []},
+    )
+    assert res_an.status_code == 400
+    assert res_an.json()["code"] == "UNSUPPORTED_FORMAT"
 
-    # Preview stream works
-    prev = client.get(f"/api/v1/smart-replace/workspace/{d_pdf['document_id']}/images/{img_key}")
-    assert prev.status_code == 200
-    assert prev.content.startswith(b"\x89PNG")
-
-    # 2. High-risk identity document image MUST be blocked even with auth ack = True!
-    id_png = _make_text_png("PASSPORT REPUBLIC OF TEST")
-    d_id = _upload(client, "mock_id.png", id_png)
-    det = client.post(
-        "/api/v1/smart-replace/workspace/image-ocr/detect",
-        json={"document_id": d_id["document_id"], "image_key": "standalone_0"},
-    ).json()
-    assert det["sensitivity"]["image_edit_blocked"] is True
-    assert "identity_document" in det["sensitivity"]["flagged_categories"]
-
-    r = det["regions"][0]
-    j_blk = client.post(
+    j_img = client.post(
         "/api/v1/smart-replace/workspace/apply",
         json={
-            "document_id": d_id["document_id"],
-            "image_edits": [
-                {
-                    "image_key": "standalone_0",
-                    "edits": [{**{k: r[k] for k in ("x", "y", "w", "h")}, "replacement_text": "X"}],
-                }
-            ],
-            "acknowledged_authorized_use": True,
+            "document_id": d_img["document_id"],
+            "text_rules": [{"rule_id": "t1", "find_text": "TEMPLATE", "replace_text": "X"}],
         },
     ).json()
-    s_blk = _wait(client, j_blk["job_id"])
-    assert s_blk["status"] == "failed"
-    assert s_blk["error_code"] == "HIGH_RISK_IMAGE_EDIT_BLOCKED"
+    s_img = _wait(client, j_img["job_id"])
+    assert s_img["status"] == "failed"
+    assert s_img["error_code"] == "UNSUPPORTED_FORMAT"
+
+    # Deferred image discovery & OCR edit endpoints must not be reachable
+    r_list = client.get(f"/api/v1/smart-replace/workspace/{d_img['document_id']}/images")
+    assert r_list.status_code in {404, 405}
+    assert (
+        client.get(
+            f"/api/v1/smart-replace/workspace/{d_img['document_id']}/images/standalone_0"
+        ).status_code
+        in {404, 405}
+    )
+    assert (
+        client.post(
+            "/api/v1/smart-replace/workspace/image-ocr/detect",
+            json={"document_id": d_img["document_id"], "image_key": "standalone_0"},
+        ).status_code
+        in {404, 405}
+    )
+
+    # Capabilities matrix must no longer list image formats under smart-replace
+    caps = client.get("/api/v1/capabilities").json()
+    sr_inputs = {item["input"] for item in caps["compatibility"]["tools"]["smart-replace"]}
+    assert sr_inputs == {".pdf", ".docx", ".doc"}
+    assert len(caps["compatibility"]["tools"]) == 12

@@ -10,10 +10,6 @@ from pydantic import BaseModel, Field
 from app.core.session import get_session_id
 from app.services.file_converter import OrientationPreset, PageSizePreset, convert_files_task
 from app.services.image_extractor import extract_images_task
-from app.services.image_text_editor import (
-    apply_image_text_edits_task,
-    detect_image_text_regions,
-)
 from app.services.ocr_service import OcrExportFormat, ocr_scan_task
 from app.services.page_numbering import (
     PageNumAlign,
@@ -36,9 +32,6 @@ from app.services.smart_replace import (
 from app.services.smart_replace_workspace import (
     analyze_unified_workspace,
     apply_unified_workspace_task,
-    detect_ocr_for_document_image,
-    discover_document_images,
-    read_discovered_image_bytes,
 )
 from app.services.text_extractor import ExportFormat, ExtractMode, extract_text_task
 from app.services.watermark_service import (
@@ -566,26 +559,6 @@ class PageNumbersRequest(BaseModel):
     output_filename: str | None = Field(default=None, max_length=150)
 
 
-class ImageOcrDetectRequest(BaseModel):
-    document_id: str = Field(min_length=1)
-    language: str = Field(default="eng", max_length=40)
-
-
-class ImageOcrEditItem(BaseModel):
-    x: int = Field(ge=0)
-    y: int = Field(ge=0)
-    w: int = Field(gt=0)
-    h: int = Field(gt=0)
-    replacement_text: str = Field(default="", max_length=200)
-
-
-class ImageOcrEditRequest(BaseModel):
-    document_id: str = Field(min_length=1)
-    edits: list[ImageOcrEditItem] = Field(min_length=1, max_length=200)
-    acknowledged_authorized_use: bool = False
-    output_filename: str | None = Field(default=None, max_length=150)
-
-
 @router.post("/smart-replace/dates/analyze", summary="Detect common & ambiguous dates")
 async def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
@@ -656,106 +629,22 @@ async def modify_page_numbers(payload: PageNumbersRequest, request: Request) -> 
     return job.to_public_dict()
 
 
-@router.post("/smart-replace/image-ocr/detect", summary="Detect OCR text regions in an image")
-async def image_ocr_detect(payload: ImageOcrDetectRequest, request: Request) -> dict:
-    session_id = get_session_id(request)
-    doc = request.app.state.document_store.get(payload.document_id, session_id)
-    return detect_image_text_regions(doc, request.app.state.settings, language=payload.language)
-
-
-@router.post(
-    "/smart-replace/image-ocr/edit",
-    summary="Apply authorized OCR-assisted edits to approved image regions",
-)
-async def image_ocr_edit(payload: ImageOcrEditRequest, request: Request) -> dict:
-    session_id = get_session_id(request)
-    doc = request.app.state.document_store.get(payload.document_id, session_id)
-    job_manager = request.app.state.job_manager
-    job = job_manager.create_job(
-        session_owner=doc.session_owner,
-        operation="image-ocr-edit",
-        source_filename=doc.filename,
-        source_size_bytes=doc.size_bytes,
-        total_pages=len(payload.edits),
-    )
-    edits_list = [e.model_dump() for e in payload.edits]
-    job_manager.submit_job(
-        job,
-        lambda rec: apply_image_text_edits_task(
-            rec,
-            doc,
-            edits=edits_list,
-            acknowledged_authorized_use=payload.acknowledged_authorized_use,
-            output_filename=payload.output_filename,
-        ),
-    )
-    return job.to_public_dict()
-
-
 class WorkspaceAnalyzeRequest(BaseModel):
     document_id: str = Field(min_length=1)
     text_rules: list[dict] = Field(default_factory=list)
     date_rules: list[dict] = Field(default_factory=list)
     page_numbers: dict | None = None
-    image_edits: list[dict] = Field(default_factory=list)
     page_range: str | None = None
 
 
 class WorkspaceApplyRequest(WorkspaceAnalyzeRequest):
     excluded_match_ids: list[str] = Field(default_factory=list)
-    acknowledged_authorized_use: bool = False
     output_filename: str | None = Field(default=None, max_length=150)
-
-
-class WorkspaceImageOcrDetectRequest(BaseModel):
-    document_id: str = Field(min_length=1)
-    image_key: str = Field(min_length=1)
-    language: str = Field(default="eng", max_length=40)
-
-
-@router.get(
-    "/smart-replace/workspace/{document_id}/images",
-    summary="Discover eligible embedded images inside PDF, DOCX, DOC, or image",
-)
-async def workspace_discover_images(document_id: str, request: Request) -> dict:
-    session_id = get_session_id(request)
-    doc = request.app.state.document_store.get(document_id, session_id)
-    return discover_document_images(doc, request.app.state.settings)
-
-
-@router.get(
-    "/smart-replace/workspace/{document_id}/images/{image_key}",
-    summary="Stream raw bytes of a discovered document image for preview",
-)
-async def workspace_stream_image(document_id: str, image_key: str, request: Request):
-    from fastapi.responses import Response
-
-    session_id = get_session_id(request)
-    doc = request.app.state.document_store.get(document_id, session_id)
-    raw, media_type = read_discovered_image_bytes(doc, image_key, request.app.state.settings)
-    return Response(content=raw, media_type=media_type)
-
-
-@router.post(
-    "/smart-replace/workspace/image-ocr/detect",
-    summary="Run OCR + sensitivity check on a discovered document image",
-)
-async def workspace_detect_image_ocr(
-    payload: WorkspaceImageOcrDetectRequest, request: Request
-) -> dict:
-    session_id = get_session_id(request)
-    doc = request.app.state.document_store.get(payload.document_id, session_id)
-    return detect_ocr_for_document_image(
-        doc,
-        payload.image_key,
-        request.app.state.settings,
-        language=payload.language,
-    )
 
 
 @router.post(
     "/smart-replace/workspace/analyze",
-    summary="Analyze all pending unified Smart Replace operations and conflicts",
+    summary="Analyze pending Smart Replace operations (Text, Dates, Page Numbers)",
 )
 async def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
@@ -766,14 +655,13 @@ async def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) 
         text_rules=payload.text_rules,
         date_rules=payload.date_rules,
         page_numbers=payload.page_numbers,
-        image_edits=payload.image_edits,
         page_range=payload.page_range,
     )
 
 
 @router.post(
     "/smart-replace/workspace/apply",
-    summary="Apply all pending unified Smart Replace operations in one job",
+    summary="Apply pending Smart Replace operations (Text, Dates, Page Numbers) in one job",
 )
 async def workspace_apply(payload: WorkspaceApplyRequest, request: Request) -> dict:
     session_id = get_session_id(request)
@@ -796,8 +684,6 @@ async def workspace_apply(payload: WorkspaceApplyRequest, request: Request) -> d
             date_rules=payload.date_rules,
             excluded_match_ids=payload.excluded_match_ids,
             page_numbers=payload.page_numbers,
-            image_edits=payload.image_edits,
-            acknowledged_authorized_use=payload.acknowledged_authorized_use,
             page_range=payload.page_range,
             output_filename=payload.output_filename,
         ),

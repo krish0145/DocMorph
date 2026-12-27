@@ -38,20 +38,19 @@ export const TOOLS: ToolDefinition[] = [
     id: 'smart-replace',
     name: 'Smart Replace',
     shortDescription:
-      'Find and genuinely replace names, roll numbers, and custom text across PDF or DOCX files with review before export.',
+      'Replace names, roll numbers, dates, and page numbers across PDF, DOCX, and DOC files in one unified workspace.',
     detailedDescription:
-      'Flagship document-wide text replacement engine using true PDF content removal (not white rectangles) and run-preserving DOCX updates, with multi-rule conflict protection, overflow checks, and match exclusion.',
+      'Flagship unified document workspace combining true PDF/DOCX text replacement, format-preserving Smart Date replacement, and native/safe page numbering with conflict detection and review before export.',
     category: 'transformation',
-    formats: ['PDF', 'DOCX', 'DOC', 'IMG'],
+    formats: ['PDF', 'DOCX', 'DOC'],
     phase: 2,
     iconName: 'Replace',
     highlights: [
-      'Dynamic multi-rule replacement without cascading edits',
-      'Case-sensitive and whole-word matching',
-      'Review, exclude individual matches, and inspect overflow warnings',
-      'Scanned PDF detection with optional OCR inspection',
+      'Dynamic multi-rule text replacement without cascading edits',
+      'Smart Date detection with DD/MM/YYYY validation and format preservation',
+      'Add, remove, replace, or restart page numbers (native Word PAGE fields)',
+      'Review, exclude individual matches, undo/redo, and export once',
     ],
-    optionalDeps: ['tesseract'],
   },
   {
     id: 'add-watermark',

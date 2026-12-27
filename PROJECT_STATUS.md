@@ -1,15 +1,15 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3D.2 completed & verified — 42/42 tests green)_
+_Last updated: 2026-12-27 (Phase 3D.4 completed & verified — 40/40 tests green)_
 
 ## Current Phase
-- **Phase 3D.2 — Smart Replace UX Refinements** (Completed & Verified — stopped for user approval before Phase 3E)
+- **Phase 3D.4 — Simplify Smart Replace & Defer Image OCR Edit** (Completed & Verified — stopped for user manual testing before Phase 3E)
 - **Next milestone:** Wait for user approval to begin **Phase 3E** (final integration, regression polish, UI consistency & verified compatibility matrix).
 
 ## Feature Status Matrix (12 / 12 Live!)
 | # | Feature | Formats Verified | Engine | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace *(Unified Workspace)* | `.pdf`, `.docx`, `.doc`, images | Single-upload orchestrator combining Text + Dates + Page Numbers + Document Image OCR w/ sensitivity block & shared-image protection | **Live** |
+| 1 | Smart Replace *(Unified 3-Feature Workspace)* | `.pdf`, `.docx`, `.doc` | Single-upload orchestrator: **Text Replace**, **Smart Dates** (`DD/MM/YYYY`, leap-year validation, calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE` fields) | **Live** |
 | 2 | Extract Text | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | Modes A, B (OCR), C | **Live** |
 | 3 | OCR Scanner | `.pdf`, **`.docx`**, `.doc`, `.png`, `.jpg`, `.tiff`, `.webp` | Tesseract (`eng`, `hin`, `guj`) + LO + OpenCV | **Live** |
 | 4 | Remove Pages | `.pdf`, `.docx`, `.doc` | PyMuPDF + LO (explicit PDF export) | **Live** |
@@ -37,3 +37,15 @@ _Last updated: 2026-12-27 (Phase 3D.2 completed & verified — 42/42 tests green
 - **Ghostscript-free compression:** Relies on PyMuPDF object optimization + Pillow JPEG recompression; vector-heavy or already-compressed PDFs return the original file untouched (`no_savings: true`).
 - **Tesseract `pdf.ttf` note:** User-local `tessdata` directories must contain `pdf.ttf`, `configs/`, and `tessconfigs/` for searchable PDF export.
 - **In-memory registries:** Upload, document, and job records reset on backend restart.
+
+## Deferred Future Features (Preserved in Git History)
+- **Image OCR Edit (inside Smart Replace):** Removed from the active release in Phase 3D.4 after manual testing showed font/color/background matching and UX did not yet meet DocMorph quality standards. Standalone OCR Scanner, Extract Text Mode B, and Extract Images remain **100% live**.
+  - **Preserved Git commits:**
+    - `15bad28` — Initial `backend/app/services/image_text_editor.py` and `frontend/src/components/smart-replace/ImageOcrEditPanel.tsx`
+    - `888e1f9` — Document-level image discovery, shared-image tracking, and automated sensitivity blocking in `smart_replace_workspace.py`
+    - `af0f3ac` — Line/phrase OCR region grouping with wide-gap splitting and focused review UI
+  - **How to restore later (reference only):**
+    - `git show af0f3ac:backend/app/services/smart_replace_workspace.py`
+    - `git show 888e1f9:backend/app/services/image_text_editor.py`
+    - `git show af0f3ac:frontend/src/pages/tools/SmartReplacePage.tsx`
+    - `git show 15bad28:frontend/src/components/smart-replace/ImageOcrEditPanel.tsx`
