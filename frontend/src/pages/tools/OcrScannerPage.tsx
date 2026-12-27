@@ -88,15 +88,23 @@ export default function OcrScannerPage() {
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
-        accept=".pdf,.doc,.png,.jpg,.jpeg,.tif,.tiff,.webp"
-        formatsLabel="PDF, DOC, PNG, JPG, TIFF, WEBP"
+        accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.tif,.tiff,.webp"
+        formatsLabel="PDF, DOCX, DOC, PNG, JPG, TIFF, WEBP"
         multiple
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={docs}
         onUploaded={(added) => {
           setDocs((prev) => {
-            if (added[0]?.extension === '.pdf' || added[0]?.extension === '.doc') return [added[0]];
-            return [...prev.filter((d) => d.extension !== '.pdf' && d.extension !== '.doc'), ...added].slice(0, 50);
+            const firstExt = added[0]?.extension;
+            if (firstExt === '.pdf' || firstExt === '.docx' || firstExt === '.doc') {
+              return [added[0]];
+            }
+            return [
+              ...prev.filter(
+                (d) => d.extension !== '.pdf' && d.extension !== '.docx' && d.extension !== '.doc',
+              ),
+              ...added,
+            ].slice(0, 50);
           });
           setJobId(null);
           setPreviewUrl(null);
@@ -165,7 +173,9 @@ export default function OcrScannerPage() {
                 <option value="docx">Word Document (.docx)</option>
               </select>
             </div>
-            {(docs[0]?.extension === '.pdf' || docs[0]?.extension === '.doc') && (
+            {(docs[0]?.extension === '.pdf' ||
+              docs[0]?.extension === '.docx' ||
+              docs[0]?.extension === '.doc') && (
               <div>
                 <label htmlFor="ocr-range" className="mb-1 block text-xs font-medium text-dm-muted">
                   Pages (optional)

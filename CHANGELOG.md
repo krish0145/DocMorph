@@ -5,6 +5,16 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-rc.2] - 2026-12-27 (Phase 3D — OCR DOCX Fix & Smart Replace Enhancements)
+
+### Fixed
+- **OCR Scanner `.docx` support:** Added `.docx` input support across `format_manager.py`, `ocr_service.py`, `OcrScannerPage.tsx`, and `tools.ts` using the LibreOffice conversion pipeline, preserving the original DOCX and avoiding duplicate extraction of existing searchable text.
+
+### Added
+- **Smart Date Replace** (`smart_date_replace.py`, `SmartDateReplacePanel.tsx`, `/api/v1/smart-replace/dates/*`) detecting numeric/ISO/textual dates, preserving original date formats, and requiring confirmation for ambiguous numeric dates (`DD/MM` vs `MM/DD`).
+- **Smart Page Number Modification** (`page_numbering.py`, `PageNumbersPanel.tsx`, `/api/v1/smart-replace/page-numbers`) supporting add/remove/replace/restart, numeric/Roman/`Page X of Y`, safe PDF margin-band detection, and native automatic Word `PAGE`/`NUMPAGES` XML fields.
+- **Authorized OCR-Assisted Image Editing** (`image_text_editor.py`, `ImageOcrEditPanel.tsx`, `/api/v1/smart-replace/image-ocr/*`) with bounding-box overlay, confidence scores, mandatory authorization confirmation, OpenCV Telea inpainting, before/after preview, and original preservation.
+
 ## [0.3.0-rc.1] - 2026-12-27 (Phase 3C — All 12 Tools Live)
 
 ### Added

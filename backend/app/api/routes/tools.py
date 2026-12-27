@@ -10,12 +10,24 @@ from pydantic import BaseModel, Field
 from app.core.session import get_session_id
 from app.services.file_converter import OrientationPreset, PageSizePreset, convert_files_task
 from app.services.image_extractor import extract_images_task
+from app.services.image_text_editor import (
+    apply_image_text_edits_task,
+    detect_image_text_regions,
+)
 from app.services.ocr_service import OcrExportFormat, ocr_scan_task
+from app.services.page_numbering import (
+    PageNumAlign,
+    PageNumFormat,
+    PageNumMode,
+    PageNumPosition,
+    modify_page_numbers_task,
+)
 from app.services.page_remover import remove_pages_task
 from app.services.pdf_compressor import CompressionPreset, compress_document_task
 from app.services.pdf_merger import merge_pdfs_task
 from app.services.pdf_organizer import organize_document_task
 from app.services.pdf_splitter import SplitMode, split_pdf_task
+from app.services.smart_date_replace import apply_date_replace_task, detect_dates_in_document
 from app.services.smart_replace import (
     ReplaceRule,
     analyze_document_matches,
@@ -508,6 +520,165 @@ async def add_watermark(payload: WatermarkRequest, request: Request) -> dict:
             image_scale_pct=payload.image_scale_pct,
             page_target=payload.page_target,
             page_range=payload.page_range,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+class DateAnalyzeRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    page_range: str | None = None
+
+
+class DateReplacementItem(BaseModel):
+    old_date: str = Field(min_length=1, max_length=60)
+    new_date: str = Field(default="", max_length=30)
+    replacement_text: str = Field(default="", max_length=60)
+
+
+class DateApplyRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    replacements: list[DateReplacementItem] = Field(min_length=1, max_length=50)
+    page_range: str | None = None
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class PageNumbersRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    mode: PageNumMode = "add"
+    fmt: PageNumFormat = "numeric"
+    start_number: int = Field(default=1, ge=1, le=99999)
+    position: PageNumPosition = "footer"
+    alignment: PageNumAlign = "center"
+    font_name: str = Field(default="helv", max_length=16)
+    font_size: float = Field(default=10.0, ge=7.0, le=28.0)
+    color_hex: str = Field(default="#334155", max_length=12)
+    page_range: str | None = None
+    skip_first_page: bool = False
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class ImageOcrDetectRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    language: str = Field(default="eng", max_length=40)
+
+
+class ImageOcrEditItem(BaseModel):
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    w: int = Field(gt=0)
+    h: int = Field(gt=0)
+    replacement_text: str = Field(default="", max_length=200)
+
+
+class ImageOcrEditRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    edits: list[ImageOcrEditItem] = Field(min_length=1, max_length=200)
+    acknowledged_authorized_use: bool = False
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+@router.post("/smart-replace/dates/analyze", summary="Detect common & ambiguous dates")
+async def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    return detect_dates_in_document(
+        doc, page_range=payload.page_range, settings=request.app.state.settings
+    )
+
+
+@router.post("/smart-replace/dates/apply", summary="Replace dates preserving original formats")
+async def apply_dates(payload: DateApplyRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="smart-date-replace",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    items = [r.model_dump() for r in payload.replacements]
+    job_manager.submit_job(
+        job,
+        lambda rec: apply_date_replace_task(
+            rec,
+            doc,
+            replacements=items,
+            page_range=payload.page_range,
+            output_filename=payload.output_filename,
+            settings=request.app.state.settings,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/smart-replace/page-numbers", summary="Add, remove, replace or restart page numbers")
+async def modify_page_numbers(payload: PageNumbersRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="smart-page-numbers",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: modify_page_numbers_task(
+            rec,
+            doc,
+            mode=payload.mode,
+            fmt=payload.fmt,
+            start_number=payload.start_number,
+            position=payload.position,
+            alignment=payload.alignment,
+            font_name=payload.font_name,
+            font_size=payload.font_size,
+            color_hex=payload.color_hex,
+            page_range=payload.page_range,
+            skip_first_page=payload.skip_first_page,
+            output_filename=payload.output_filename,
+            settings=request.app.state.settings,
+        ),
+    )
+    return job.to_public_dict()
+
+
+@router.post("/smart-replace/image-ocr/detect", summary="Detect OCR text regions in an image")
+async def image_ocr_detect(payload: ImageOcrDetectRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    return detect_image_text_regions(doc, request.app.state.settings, language=payload.language)
+
+
+@router.post(
+    "/smart-replace/image-ocr/edit",
+    summary="Apply authorized OCR-assisted edits to approved image regions",
+)
+async def image_ocr_edit(payload: ImageOcrEditRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="image-ocr-edit",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=len(payload.edits),
+    )
+    edits_list = [e.model_dump() for e in payload.edits]
+    job_manager.submit_job(
+        job,
+        lambda rec: apply_image_text_edits_task(
+            rec,
+            doc,
+            edits=edits_list,
+            acknowledged_authorized_use=payload.acknowledged_authorized_use,
             output_filename=payload.output_filename,
         ),
     )

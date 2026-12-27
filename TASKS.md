@@ -64,8 +64,15 @@
 - [x] Verify `ruff` (0 errors), `pytest` (`30/30` passed), frontend `tsc` + `build` (`12.41s`), and commit Phase 3C
 - [ ] **STOP and wait for user approval before Phase 3D**
 
-### 3D–3E (Pending Approval)
-- [ ] **3D:** Smart Replace enhancements (Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing)
+### 3D — OCR DOCX Fix & Smart Replace Enhancements
+- [x] Fix **OCR Scanner `.docx` support** (LibreOffice render -> embedded image OCR, duplicate-text avoidance, format manager & UI badges)
+- [x] Implement **Smart Date Replace** (auto-detect common formats, preserve original format, ambiguous date confirmation, PDF/DOCX/DOC)
+- [x] Implement **Smart Page Number Modification** (add/remove/replace/restart, numeric/Roman/`Page X of Y`, PDF margin-band safety, native Word `PAGE`/`NUMPAGES` fields)
+- [x] Implement **Authorized OCR-Assisted Image Text Editing** (bounding boxes, confidence overlay, mandatory auth acknowledgment, OpenCV Telea inpaint, before/after preview, original preserved)
+- [x] Verify `ruff` (0 errors), full **`pytest` (`34/34` passed)**, frontend `tsc` + `build` (`8.19s`), and commit Phase 3D
+- [ ] **STOP and wait for user approval before Phase 3E**
+
+### 3E (Pending Approval)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
 
 ## Phase 4 — Large-File Hardening (Pending Approval)

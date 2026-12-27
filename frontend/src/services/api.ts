@@ -311,6 +311,102 @@ export function startAddWatermark(payload: {
   });
 }
 
+export function analyzeSmartDates(payload: {
+  document_id: string;
+  page_range?: string;
+}): Promise<{
+  document_type: string;
+  total_occurrences: number;
+  unique_dates_count: number;
+  has_ambiguous: boolean;
+  dates: Array<{
+    date_text: string;
+    format_key: string;
+    iso_guess: string | null;
+    ambiguous: boolean;
+    count: number;
+    pages: number[];
+    locations: string[];
+  }>;
+}> {
+  return fetchJson('/api/v1/smart-replace/dates/analyze', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startDateReplace(payload: {
+  document_id: string;
+  replacements: Array<{ old_date: string; new_date?: string; replacement_text?: string }>;
+  page_range?: string;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/smart-replace/dates/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startPageNumbers(payload: {
+  document_id: string;
+  mode: 'add' | 'remove' | 'replace' | 'restart';
+  fmt: 'numeric' | 'roman_lower' | 'roman_upper' | 'page_x_of_y' | 'x_of_y';
+  start_number: number;
+  position: 'header' | 'footer';
+  alignment: 'left' | 'center' | 'right';
+  font_name: string;
+  font_size: number;
+  color_hex: string;
+  page_range?: string;
+  skip_first_page: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/smart-replace/page-numbers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function detectImageOcrRegions(payload: {
+  document_id: string;
+  language?: string;
+}): Promise<{
+  document_id: string;
+  filename: string;
+  language: string;
+  image_width: number;
+  image_height: number;
+  regions_count: number;
+  warnings: string[];
+  regions: Array<{
+    region_id: string;
+    text: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    confidence: number;
+    low_confidence: boolean;
+  }>;
+}> {
+  return fetchJson('/api/v1/smart-replace/image-ocr/detect', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startImageOcrEdit(payload: {
+  document_id: string;
+  edits: Array<{ x: number; y: number; w: number; h: number; replacement_text: string }>;
+  acknowledged_authorized_use: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/smart-replace/image-ocr/edit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getJob(jobId: string): Promise<JobRecord> {
   return fetchJson(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
 }

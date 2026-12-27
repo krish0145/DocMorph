@@ -201,13 +201,16 @@ def ocr_scan_task(
 
     # Build list of (label_page_num, orig_pil_img)
     page_items: list[tuple[int, Image.Image]] = []
-    if len(documents) == 1 and primary.extension in {".pdf", ".doc"}:
+    if len(documents) == 1 and primary.extension in {".pdf", ".docx", ".doc"}:
         if primary.is_encrypted:
             raise ValidationError("Cannot OCR a password-protected PDF.", code="PASSWORD_REQUIRED")
         pdf_path = primary.file_path
-        if primary.extension == ".doc":
+        if primary.extension in {".docx", ".doc"}:
             pdf_path = convert_with_libreoffice(primary.file_path, "pdf", job.work_dir, settings)
-            job.warnings.append("Legacy .DOC rendered via LibreOffice prior to OCR.")
+            job.warnings.append(
+                f"Word document ({primary.extension.upper()}) rendered via LibreOffice prior to "
+                "OCR. Original Word document is preserved untouched."
+            )
 
         doc = pymupdf.open(str(pdf_path))
         try:
@@ -229,9 +232,26 @@ def ocr_scan_task(
                 processed_pages=0,
             )
             for pno in selected:
-                pix = doc[pno - 1].get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
+                page = doc[pno - 1]
+                existing_text = (page.get_text("text") or "").strip()
+                has_images = bool(page.get_images(full=False))
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
                 pil_img = Image.open(io.BytesIO(pix.tobytes("png")))
-                page_items.append((pno, pil_img))
+                # Attach existing searchable text only when non-image Word/PDF pages exist
+                # so OCR runs on image content without double-emitting identical text.
+                page_items.append(
+                    (
+                        pno,
+                        pil_img,
+                        existing_text
+                        if (
+                            primary.extension in {".docx", ".doc"}
+                            and not has_images
+                            and len(existing_text) >= 15
+                        )
+                        else None,
+                    )
+                )
         finally:
             doc.close()
     else:
@@ -241,7 +261,7 @@ def ocr_scan_task(
                     f"Unsupported input '{doc_rec.filename}' for OCR batch.",
                 )
             with Image.open(doc_rec.file_path) as im:
-                page_items.append((idx, ImageOps.exif_transpose(im).convert("RGB").copy()))
+                page_items.append((idx, ImageOps.exif_transpose(im).convert("RGB").copy(), None))
         job.update_progress(
             status=JobStatus.PROCESSING,
             stage=f"Running OCR ({lang_arg})",
@@ -254,9 +274,29 @@ def ocr_scan_task(
     searchable_doc = pymupdf.open() if export_format == "pdf" else None
 
     try:
-        for idx, (pno, orig_img) in enumerate(page_items, start=1):
+        for idx, (pno, orig_img, native_text) in enumerate(page_items, start=1):
             job.check_cancelled()
             job.update_progress(stage=f"Recognizing page {idx} of {len(page_items)} ({lang_arg})")
+            if native_text is not None:
+                # Preserve existing searchable text cleanly without duplicating via OCR
+                texts.append((pno, native_text))
+                if searchable_doc is not None:
+                    proc_img = preprocess_image(orig_img, **prep_opts)
+                    pdf_bytes = pytesseract.image_to_pdf_or_hocr(
+                        proc_img if any(prep_opts.values()) else orig_img,
+                        lang=lang_arg,
+                        config=tess_cfg,
+                        extension="pdf",
+                    )
+                    one_page = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+                    try:
+                        searchable_doc.insert_pdf(one_page)
+                    finally:
+                        one_page.close()
+                orig_img.close()
+                job.update_progress(processed_pages=idx)
+                continue
+
             proc_img = preprocess_image(orig_img, **prep_opts)
 
             data = pytesseract.image_to_data(

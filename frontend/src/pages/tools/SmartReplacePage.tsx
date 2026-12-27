@@ -13,6 +13,9 @@ import { UploadZone } from '../../components/upload/UploadZone';
 import { ProcessingPanel } from '../../components/processing/ProcessingPanel';
 import { ResultsPanel } from '../../components/results/ResultsPanel';
 import { LivePreview } from '../../components/preview/LivePreview';
+import { SmartDateReplacePanel } from '../../components/smart-replace/SmartDateReplacePanel';
+import { PageNumbersPanel } from '../../components/smart-replace/PageNumbersPanel';
+import { ImageOcrEditPanel } from '../../components/smart-replace/ImageOcrEditPanel';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
 import { useJobMonitor } from '../../hooks/useJobMonitor';
 import { useToast } from '../../components/common/Toast';
@@ -41,6 +44,7 @@ function makeRule(id: number, find_text = '', replace_text = ''): ReplaceRuleInp
 export default function SmartReplacePage() {
   const status = useBackendStatus();
   const { notify } = useToast();
+  const [activeTab, setActiveTab] = useState<'text' | 'dates' | 'pages' | 'image-ocr'>('text');
   const [doc, setDoc] = useState<DocumentInfo | null>(null);
   const [rules, setRules] = useState<ReplaceRuleInput[]>([
     makeRule(1),
@@ -146,7 +150,49 @@ export default function SmartReplacePage() {
 
   return (
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
-      <UploadZone
+      <div
+        role="tablist"
+        aria-label="Smart Replace modes"
+        className="flex flex-wrap gap-2 rounded-2xl border border-dm-border bg-dm-card p-2"
+      >
+        {(
+          [
+            ['text', 'Text Replace'],
+            ['dates', 'Smart Dates'],
+            ['pages', 'Page Numbers'],
+            ['image-ocr', 'Image OCR Edit'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            type="button"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+              activeTab === id
+                ? 'bg-gradient-to-r from-dm-accent to-dm-violet text-white shadow-soft'
+                : 'text-dm-muted hover:bg-dm-secondary hover:text-dm-primary'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'dates' && (
+        <SmartDateReplacePanel maxFileBytes={status.capabilities?.limits.max_file_size_bytes} />
+      )}
+      {activeTab === 'pages' && (
+        <PageNumbersPanel maxFileBytes={status.capabilities?.limits.max_file_size_bytes} />
+      )}
+      {activeTab === 'image-ocr' && (
+        <ImageOcrEditPanel maxFileBytes={status.capabilities?.limits.max_file_size_bytes} />
+      )}
+
+      {activeTab === 'text' && (
+        <>
+          <UploadZone
         accept=".pdf,.docx,.doc"
         formatsLabel="PDF, DOCX, DOC (LibreOffice → PDF)"
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
@@ -474,6 +520,8 @@ export default function SmartReplacePage() {
           compareUrl={previewOutputUrl ?? undefined}
           title="Smart Replace Live Preview"
         />
+      )}
+        </>
       )}
     </ToolPageShell>
   );

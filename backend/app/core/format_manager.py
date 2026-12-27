@@ -123,6 +123,13 @@ TOOL_FORMAT_RULES: dict[str, tuple[ToolFormatRule, ...]] = {
     ),
     "ocr-scanner": (
         ToolFormatRule(".pdf", "converted", (".txt", ".docx", ".pdf"), requires=("tesseract",)),
+        ToolFormatRule(
+            ".docx",
+            "converted",
+            (".txt", ".docx", ".pdf"),
+            requires=("libreoffice", "tesseract"),
+            note="Rendered via LibreOffice before OCR; original DOCX is preserved.",
+        ),
         ToolFormatRule(".png", "converted", (".txt", ".docx", ".pdf"), requires=("tesseract",)),
         ToolFormatRule(".jpg", "converted", (".txt", ".docx", ".pdf"), requires=("tesseract",)),
         ToolFormatRule(".jpeg", "converted", (".txt", ".docx", ".pdf"), requires=("tesseract",)),

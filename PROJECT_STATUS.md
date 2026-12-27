@@ -1,17 +1,17 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3C completed & verified — ALL 12/12 TOOLS LIVE)_
+_Last updated: 2026-12-27 (Phase 3D completed & verified — 34/34 tests green)_
 
 ## Current Phase
-- **Phase 3C — Remaining Advanced Tools & OCR Mode B** (Completed & Verified — awaiting user approval for **Phase 3D**)
-- **Next milestone:** Wait for user approval to begin Phase 3D (Smart Replace enhancements: Smart Date Replace, Smart Page Number Modification, authorized OCR-assisted image text editing).
+- **Phase 3D — OCR DOCX Fix & Smart Replace Enhancements** (Completed & Verified — awaiting user approval for **Phase 3E**)
+- **Next milestone:** Wait for user approval to begin Phase 3E (full integration, regression polish, UI consistency & verified compatibility matrix).
 
 ## Feature Status Matrix (12 / 12 Live!)
 | # | Feature | Formats Verified | Engine | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace | `.pdf`, `.docx`, `.doc` | True PDF redaction + OOXML XML + LO | **Live** |
-| 2 | Extract Text | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | Modes A, **B (OCR!)**, C | **Live** |
-| 3 | OCR Scanner | `.pdf`, `.doc`, `.png`, `.jpg`, `.tiff`, `.webp` | Tesseract (`eng`, `hin`, `guj`) + OpenCV | **Live** |
+| 1 | Smart Replace | `.pdf`, `.docx`, `.doc`, images (OCR edit) | True PDF redaction + OOXML XML + Dates + Page Numbers + Authorized Image OCR Edit | **Live** |
+| 2 | Extract Text | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | Modes A, B (OCR), C | **Live** |
+| 3 | OCR Scanner | `.pdf`, **`.docx`**, `.doc`, `.png`, `.jpg`, `.tiff`, `.webp` | Tesseract (`eng`, `hin`, `guj`) + LO + OpenCV | **Live** |
 | 4 | Remove Pages | `.pdf`, `.docx`, `.doc` | PyMuPDF + LO (explicit PDF export) | **Live** |
 | 5 | Merge Documents | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | PyMuPDF + LO mixed merge | **Live** |
 | 6 | Split Documents | `.pdf`, `.docx`, `.doc` | 6 modes + ZIP export | **Live** |

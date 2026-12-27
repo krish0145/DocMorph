@@ -113,7 +113,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Local Optical Character Recognition powered by Tesseract with dynamic language-pack detection, optional image preprocessing (grayscale, denoise, contrast, threshold, deskew), and invisible-text-layer searchable PDF output.',
     category: 'extraction',
-    formats: ['PDF', 'DOC', 'PNG', 'JPG', 'TIFF', 'WEBP'],
+    formats: ['PDF', 'DOCX', 'DOC', 'PNG', 'JPG', 'TIFF', 'WEBP'],
     phase: 3,
     iconName: 'ScanText',
     highlights: [
