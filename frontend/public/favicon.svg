@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="dmFavGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="11" fill="#080B14" />
+  <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" stroke="url(#dmFavGrad)" stroke-opacity="0.45" stroke-width="1.5" />
+  <path
+    d="M12 10.5C12 9.67 12.67 9 13.5 9H22.2L28 14.8V28.5C28 29.33 27.33 30 26.5 30H13.5C12.67 30 12 29.33 12 28.5V10.5Z"
+    fill="url(#dmFavGrad)"
+    fill-opacity="0.16"
+    stroke="url(#dmFavGrad)"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path d="M22 9V15H28" stroke="#A5B4FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M15.5 21.5C17.2 19 20.1 19 21.8 21.5C23.1 23.4 24.4 23.4 25.5 21.8" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" />
+  <path d="M15.5 25.2H22.5" stroke="#8B5CF6" stroke-width="1.8" stroke-linecap="round" />
+</svg>

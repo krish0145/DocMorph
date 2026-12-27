@@ -1,0 +1,55 @@
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
+import { ThemeProvider } from './hooks/useTheme';
+import { ToastProvider } from './components/common/Toast';
+import { Navbar } from './components/layout/Navbar';
+import { Footer } from './components/layout/Footer';
+
+const HomePage = lazy(() => import('./pages/Home/HomePage'));
+const ToolStatusPage = lazy(() => import('./pages/tools/ToolStatusPage'));
+const AboutPage = lazy(() => import('./pages/About/AboutPage'));
+const PrivacyPage = lazy(() => import('./pages/Privacy/PrivacyPage'));
+
+function RouteLoader() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-dm-accent" aria-label="Loading page" />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <div className="flex min-h-screen flex-col bg-dm-bg text-dm-primary">
+              <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-dm-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+              >
+                Skip to main content
+              </a>
+              <Navbar />
+              <main id="main-content" className="flex-1">
+                <Suspense fallback={<RouteLoader />}>
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/tools/:toolId" element={<ToolStatusPage />} />
+                    <Route path="/about" element={<AboutPage />} />
+                    <Route path="/privacy" element={<PrivacyPage />} />
+                    <Route path="*" element={<HomePage />} />
+                  </Routes>
+                </Suspense>
+              </main>
+              <Footer />
+            </div>
+          </BrowserRouter>
+        </ToastProvider>
+      </ThemeProvider>
+    </MotionConfig>
+  );
+}

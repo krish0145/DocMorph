@@ -1,0 +1,58 @@
+"""Shared API response schemas."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class ErrorResponse(BaseModel):
+    code: str
+    message: str
+    recovery_hint: str | None = None
+
+
+class HealthResponse(BaseModel):
+    status: str = "ok"
+    app: str
+    version: str
+    environment: str
+    uptime_seconds: float
+    free_disk_bytes: int
+    job_persistence: str = "in-memory (resets on restart)"
+
+
+class LimitsSchema(BaseModel):
+    max_file_size_bytes: int
+    max_combined_upload_bytes: int
+    max_pdf_pages: int
+    max_merge_files: int
+    max_ocr_pages: int
+    chunk_size_bytes: int
+    output_ttl_seconds: int
+    upload_ttl_seconds: int
+    max_workers: int
+    job_timeout_seconds: int
+    daily_usage_limit: str = "unlimited"
+
+
+class ToolCapability(BaseModel):
+    id: str
+    name: str
+    phase: int
+    implemented: bool = False
+    available: bool = False
+    status_label: str
+    missing_dependencies: list[str] = Field(default_factory=list)
+
+
+class CapabilitiesResponse(BaseModel):
+    app: str
+    tagline: str
+    version: str
+    license: str = "AGPL-3.0-or-later"
+    limits: LimitsSchema
+    dependencies: dict[str, Any]
+    tools: list[ToolCapability]
+    notes: list[str]
