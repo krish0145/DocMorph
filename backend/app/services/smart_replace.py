@@ -1,10 +1,16 @@
-"""Smart Replace engine for PDF (true redaction removal) and DOCX (run-preserving).
+"""Smart Replace engine for PDF (true redaction removal) and DOCX (OOXML run-preserving).
 
 Guarantees:
 - Original PDF text matched for replacement is removed via PyMuPDF redactions
   (NOT covered with a white rectangle) so it is no longer extractable.
 - Unrelated images and vector graphics are preserved via
   PDF_REDACT_IMAGE_NONE and PDF_REDACT_LINE_ART_NONE.
+- DOCX matching traverses ALL Word XML parts (body, tables, nested tables,
+  all headers & footers including first-page & even-page, hyperlinks,
+  content controls <w:sdt>, tracked insertions <w:ins>, and text boxes
+  <w:txbxContent>), updating only affected <w:t> nodes.
+- Zero-replacement exports copy the original file byte-for-byte without
+  recompressing or altering its size.
 - Multi-rule matching executes single-pass against original content to prevent
   unintended cascading replacements (e.g., A->B and B->C).
 - Rotated, risky, or scanned regions are flagged/skipped safely rather than corrupted.
@@ -13,6 +19,7 @@ Guarantees:
 from __future__ import annotations
 
 import re
+import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,13 +27,25 @@ from typing import Any
 
 import pymupdf
 from docx import Document as DocxDocument
-from docx.text.paragraph import Paragraph
 
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.job_manager import JobRecord, JobStatus
 from app.core.security import sanitize_filename
 from app.utils.page_ranges import parse_page_selection
+
+_W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+_TAG_P = f"{_W_NS}p"
+_TAG_T = f"{_W_NS}t"
+_TAG_TAB = f"{_W_NS}tab"
+_TAG_BR = f"{_W_NS}br"
+_TAG_CR = f"{_W_NS}cr"
+_TAG_NBHYPHEN = f"{_W_NS}noBreakHyphen"
+_TAG_TXBX = f"{_W_NS}txbxContent"
+_TAG_SDT = f"{_W_NS}sdt"
+_TAG_TBL = f"{_W_NS}tbl"
+_TAG_HYPERLINK = f"{_W_NS}hyperlink"
 
 
 @dataclass(frozen=True)
@@ -56,14 +75,13 @@ def _pick_base_font(font_name: str, flags: int) -> tuple[str, bool]:
     is_italic = bool(flags & 2) or "italic" in lower or "oblique" in lower
 
     if "mono" in lower or "courier" in lower or "consolas" in lower:
-        base = "cour"
         if is_bold and is_italic:
             return "cobi", True
         if is_bold:
             return "cobo", True
         if is_italic:
             return "coit", True
-        return base, True
+        return "cour", True
 
     if "times" in lower or "serif" in lower or "georgia" in lower or "cambria" in lower:
         if is_bold and is_italic:
@@ -74,7 +92,6 @@ def _pick_base_font(font_name: str, flags: int) -> tuple[str, bool]:
             return "tiit", True
         return "tiro", True
 
-    # Default clean sans-serif Helvetica family
     if is_bold and is_italic:
         return "hebi", True
     if is_bold:
@@ -84,10 +101,16 @@ def _pick_base_font(font_name: str, flags: int) -> tuple[str, bool]:
     return "helv", True
 
 
+def _normalize_match_text(text: str) -> str:
+    """1-to-1 length-preserving space normalization for non-breaking spaces."""
+    return text.replace("\u00a0", " ").replace("\u2007", " ").replace("\u202f", " ")
+
+
 def _build_rule_pattern(rule: ReplaceRule) -> re.Pattern[str]:
-    escaped = re.escape(rule.find_text)
+    norm_find = _normalize_match_text(rule.find_text)
+    escaped = re.escape(norm_find)
     if rule.whole_word:
-        # Use ASCII/Unicode-friendly word boundaries that work for roll numbers and names
+        # Unicode-safe alphanumeric boundaries (works accurately for numeric roll numbers)
         escaped = rf"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])"
     flags = 0 if rule.case_sensitive else re.IGNORECASE
     return re.compile(escaped, flags)
@@ -98,16 +121,16 @@ def _find_non_overlapping_matches(
     rules: list[ReplaceRule],
 ) -> list[tuple[int, int, ReplaceRule]]:
     """Single-pass non-overlapping matches across all rules (prevents cascading)."""
+    searchable = _normalize_match_text(text)
     candidates: list[tuple[int, int, int, ReplaceRule]] = []
     for priority, rule in enumerate(rules):
         if not rule.find_text:
             continue
         pattern = _build_rule_pattern(rule)
-        for m in pattern.finditer(text):
+        for m in pattern.finditer(searchable):
             if m.end() > m.start():
                 candidates.append((m.start(), m.end(), priority, rule))
 
-    # Sort by start ascending, longer match first, then rule order
     candidates.sort(key=lambda c: (c[0], -(c[1] - c[0]), c[2]))
 
     accepted: list[tuple[int, int, ReplaceRule]] = []
@@ -117,6 +140,10 @@ def _find_non_overlapping_matches(
             accepted.append((start, end, rule))
             last_end = end
     return accepted
+
+
+def _init_rule_counts(rules: list[ReplaceRule]) -> dict[str, int]:
+    return {r.rule_id: 0 for r in rules}
 
 
 def _build_line_chars(line: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
@@ -159,7 +186,7 @@ def _context_snippet(text: str, start: int, end: int, radius: int = 28) -> str:
     right = min(len(text), end + radius)
     prefix = "…" if left > 0 else ""
     suffix = "…" if right < len(text) else ""
-    return f"{prefix}{text[left:right]}{suffix}".replace("\n", " ")
+    return f"{prefix}{text[left:right]}{suffix}".replace("\n", " ").replace("\t", " ")
 
 
 def _analyze_pdf(
@@ -173,6 +200,7 @@ def _analyze_pdf(
         pages_to_scan = selected_pages if selected_pages else list(range(1, total_pages + 1))
         matches: list[dict[str, Any]] = []
         scanned_pages: list[int] = []
+        rule_counts = _init_rule_counts(rules)
 
         for pno in pages_to_scan:
             page = doc[pno - 1]
@@ -199,6 +227,7 @@ def _analyze_pdf(
                         slice_chars = chars[start:end]
                         if not slice_chars:
                             continue
+                        rule_counts[rule.rule_id] = rule_counts.get(rule.rule_id, 0) + 1
                         x0 = min(c["bbox"][0] for c in slice_chars)
                         y0 = min(c["bbox"][1] for c in slice_chars)
                         x1 = max(c["bbox"][2] for c in slice_chars)
@@ -227,7 +256,6 @@ def _analyze_pdf(
                                 "standard fallback font may omit glyphs."
                             )
 
-                        # Check neighbor text directly to the right on the same line
                         neighbor_gap = None
                         if end < len(chars):
                             next_char_x0 = chars[end]["bbox"][0]
@@ -287,6 +315,7 @@ def _analyze_pdf(
             "total_pages": total_pages,
             "pages_analyzed": len(pages_to_scan),
             "matches_count": len(matches),
+            "rule_counts": rule_counts,
             "pages_with_matches": pages_with_matches,
             "scanned_pages": scanned_pages,
             "matches": matches,
@@ -317,6 +346,44 @@ def _apply_pdf_replacements(
     t0 = time.perf_counter()
     analysis = _analyze_pdf(document.file_path, rules, selected_pages)
     all_matches: list[dict[str, Any]] = analysis["matches"]
+
+    stem = Path(document.filename).stem
+    target_name = sanitize_filename(output_filename or f"{stem}_replaced.pdf")
+    if not target_name.lower().endswith(".pdf"):
+        target_name = sanitize_filename(f"{target_name}.pdf")
+    out_path = job.work_dir / target_name
+
+    # Count approved matches; if zero, preserve original PDF byte-for-byte!
+    approved_count = sum(
+        1 for m in all_matches if m["match_id"] not in excluded_ids and m["safety"] != "skipped"
+    )
+    if approved_count == 0:
+        shutil.copy2(document.file_path, out_path)
+        skipped_count = len(all_matches)
+        job.warnings.append(
+            "No matching text was replaced. The original PDF was preserved unchanged."
+        )
+        job.warnings.extend(analysis["warnings"])
+        job.output_path = out_path
+        job.output_filename = target_name
+        job.output_media_type = "application/pdf"
+        job.metadata = {
+            "document_type": "pdf",
+            "pages_analyzed": analysis["pages_analyzed"],
+            "total_pages": analysis["total_pages"],
+            "total_matches": len(all_matches),
+            "rule_counts": analysis["rule_counts"],
+            "succeeded": 0,
+            "skipped": skipped_count,
+            "failed": 0,
+            "no_changes": True,
+            "scanned_pages": analysis["scanned_pages"],
+            "duration_seconds": round(time.perf_counter() - t0, 3),
+            "original_size_bytes": document.size_bytes,
+            "output_size_bytes": out_path.stat().st_size,
+            "redaction_mode": "unchanged_original_copy",
+        }
+        return
 
     by_page: dict[int, list[dict[str, Any]]] = {}
     for m in all_matches:
@@ -353,7 +420,6 @@ def _apply_pdf_replacements(
                     # Step 1: Add redaction annotations for true text removal
                     for m in approved:
                         rect = pymupdf.Rect(m["bbox"])
-                        # Tighten vertical padding slightly so adjacent lines stay untouched
                         pad_y = min(0.8, rect.height * 0.06)
                         redact_rect = pymupdf.Rect(
                             rect.x0 - 0.3,
@@ -363,13 +429,12 @@ def _apply_pdf_replacements(
                         )
                         page.add_redact_annot(redact_rect, fill=None)
 
-                    # Genuine content-stream redaction preserving images & vector art
                     page.apply_redactions(
                         images=pymupdf.PDF_REDACT_IMAGE_NONE,
                         graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                     )
 
-                    # Step 2: Insert replacement strings at original baseline with fitted font size
+                    # Step 2: Insert replacement strings at original baseline
                     page_right_limit = float(page.rect.width) - 12.0
                     for m in approved:
                         try:
@@ -388,7 +453,6 @@ def _apply_pdf_replacements(
                                 fit_size = max(5.0, base_size * ratio)
                                 overflow_warnings += 1
                             elif new_w > orig_w * 1.15:
-                                # Mild warning when wider than original bbox
                                 overflow_warnings += 1
 
                             rgb = _int_color_to_rgb(int(m["color_int"]))
@@ -415,13 +479,6 @@ def _apply_pdf_replacements(
         job.warnings.extend(analysis["warnings"])
 
         job.update_progress(status=JobStatus.FINALIZING, stage="Saving modified PDF")
-        stem = Path(document.filename).stem
-        target_name = sanitize_filename(output_filename or f"{stem}_replaced.pdf")
-        if not target_name.lower().endswith(".pdf"):
-            target_name = sanitize_filename(f"{target_name}.pdf")
-
-        out_path = job.work_dir / target_name
-        # garbage=4 cleans unreferenced redacted content objects cleanly
         doc.save(str(out_path), garbage=4, deflate=True, clean=True)
     finally:
         doc.close()
@@ -435,9 +492,11 @@ def _apply_pdf_replacements(
         "pages_analyzed": analysis["pages_analyzed"],
         "total_pages": analysis["total_pages"],
         "total_matches": len(all_matches),
+        "rule_counts": analysis["rule_counts"],
         "succeeded": succeeded,
         "skipped": skipped,
         "failed": failed,
+        "no_changes": False,
         "scanned_pages": analysis["scanned_pages"],
         "duration_seconds": duration,
         "original_size_bytes": document.size_bytes,
@@ -446,68 +505,225 @@ def _apply_pdf_replacements(
     }
 
 
-def _iter_docx_paragraphs(doc: DocxDocument) -> list[tuple[str, Paragraph]]:
-    items: list[tuple[str, Paragraph]] = []
-    for i, p in enumerate(doc.paragraphs):
-        items.append((f"body_p{i}", p))
-
-    def _walk_tables(tables: list[Any], prefix: str) -> None:
-        for t_idx, table in enumerate(tables):
-            for r_idx, row in enumerate(table.rows):
-                seen_cells: set[int] = set()
-                for c_idx, cell in enumerate(row.cells):
-                    if id(cell._tc) in seen_cells:
-                        continue
-                    seen_cells.add(id(cell._tc))
-                    for p_idx, p in enumerate(cell.paragraphs):
-                        items.append((f"{prefix}_t{t_idx}r{r_idx}c{c_idx}p{p_idx}", p))
-                    if cell.tables:
-                        _walk_tables(cell.tables, f"{prefix}_t{t_idx}r{r_idx}c{c_idx}")
-
-    _walk_tables(doc.tables, "body")
-
-    for s_idx, section in enumerate(doc.sections):
-        for p_idx, p in enumerate(section.header.paragraphs):
-            items.append((f"hdr_s{s_idx}p{p_idx}", p))
-        _walk_tables(section.header.tables, f"hdr_s{s_idx}")
-        for p_idx, p in enumerate(section.footer.paragraphs):
-            items.append((f"ftr_s{s_idx}p{p_idx}", p))
-        _walk_tables(section.footer.tables, f"ftr_s{s_idx}")
-    return items
+# ---------------------------------------------------------------------------
+# DOCX OOXML engine (covers body, tables, nested tables, ALL headers/footers,
+# hyperlinks, content controls <w:sdt>, tracked insertions, and text boxes)
+# ---------------------------------------------------------------------------
 
 
-def _has_docx_unsupported_elements(doc: DocxDocument) -> list[str]:
+def _describe_paragraph_location(p_elem: Any, part_label: str) -> str:
+    """Return human-readable location label including Table / Text Box / Content Control."""
+    tags: list[str] = []
+    node = p_elem.getparent()
+    in_txbx = False
+    in_sdt = False
+    in_tbl = False
+    in_link = False
+    while node is not None:
+        tag = node.tag
+        if tag == _TAG_TXBX:
+            in_txbx = True
+        elif tag == _TAG_SDT:
+            in_sdt = True
+        elif tag == _TAG_TBL:
+            in_tbl = True
+        elif tag == _TAG_HYPERLINK:
+            in_link = True
+        node = node.getparent()
+
+    if in_txbx:
+        tags.append("Text Box")
+    if in_sdt:
+        tags.append("Content Control")
+    if in_tbl:
+        tags.append("Table")
+    if in_link:
+        tags.append("Link")
+    return f"{part_label} ({', '.join(tags)})" if tags else part_label
+
+
+def _iter_docx_xml_paragraphs(doc: DocxDocument) -> list[tuple[str, str, Any]]:
+    """Collect every unique <w:p> across document body and ALL header/footer XML parts."""
+    parts: list[tuple[str, Any]] = [("Body", doc.part)]
+    seen_partnames: set[str] = {str(doc.part.partname)}
+
+    # Collect every related header/footer part (default, first-page, even-page, or custom)
+    for rel in doc.part.rels.values():
+        if rel.is_external:
+            continue
+        rel_type = (rel.reltype or "").lower()
+        if "/header" not in rel_type and "/footer" not in rel_type:
+            continue
+        target = getattr(rel, "target_part", None)
+        if target is None or not hasattr(target, "element"):
+            continue
+        pname = str(getattr(target, "partname", ""))
+        if pname in seen_partnames:
+            continue
+        seen_partnames.add(pname)
+        label = "Header" if "/header" in rel_type else "Footer"
+        parts.append((label, target))
+
+    # Also ensure section header/footer references are included (covers edge-case templates)
+    for section in doc.sections:
+        for attr, label in (
+            ("header", "Header"),
+            ("first_page_header", "Header (First Page)"),
+            ("even_page_header", "Header (Even Page)"),
+            ("footer", "Footer"),
+            ("first_page_footer", "Footer (First Page)"),
+            ("even_page_footer", "Footer (Even Page)"),
+        ):
+            hf = getattr(section, attr, None)
+            if hf is None or getattr(hf, "is_linked_to_previous", False):
+                continue
+            part = getattr(hf, "part", None)
+            if part is None or not hasattr(part, "element"):
+                continue
+            pname = str(getattr(part, "partname", ""))
+            if pname in seen_partnames:
+                continue
+            seen_partnames.add(pname)
+            parts.append((label, part))
+
+    collected: list[tuple[str, str, Any]] = []
+    seen_p_ids: set[int] = set()
+    for part_idx, (part_label, part) in enumerate(parts):
+        root = part.element
+        for p_idx, p_elem in enumerate(root.iter(_TAG_P)):
+            if id(p_elem) in seen_p_ids:
+                continue
+            seen_p_ids.add(id(p_elem))
+            loc_id = f"p{part_idx}_{p_idx}"
+            label = _describe_paragraph_location(p_elem, part_label)
+            collected.append((loc_id, label, p_elem))
+    return collected
+
+
+def _extract_paragraph_segments(p_elem: Any) -> tuple[str, list[tuple[int, int, Any | None]]]:
+    """Flatten own inline tokens of <w:p> (excluding nested <w:p> inside text boxes).
+
+    Returns (full_text, segments) where each segment is (start, end, w_t_element_or_None).
+    """
+    parts: list[str] = []
+    segments: list[tuple[int, int, Any | None]] = []
+    pos = 0
+
+    def _walk(node: Any) -> None:
+        nonlocal pos
+        for child in node:
+            tag = child.tag
+            # Do NOT descend into nested paragraphs (e.g., text boxes inside paragraphs);
+            # those <w:p> elements are visited separately once in _iter_docx_xml_paragraphs!
+            if tag in (_TAG_P, _TAG_TXBX, _TAG_TBL):
+                continue
+            if tag == _TAG_T:
+                txt = child.text or ""
+                if txt:
+                    parts.append(txt)
+                    segments.append((pos, pos + len(txt), child))
+                    pos += len(txt)
+            elif tag == _TAG_TAB:
+                parts.append("\t")
+                segments.append((pos, pos + 1, None))
+                pos += 1
+            elif tag in (_TAG_BR, _TAG_CR):
+                parts.append("\n")
+                segments.append((pos, pos + 1, None))
+                pos += 1
+            elif tag == _TAG_NBHYPHEN:
+                parts.append("-")
+                segments.append((pos, pos + 1, None))
+                pos += 1
+            else:
+                _walk(child)
+
+    _walk(p_elem)
+    return "".join(parts), segments
+
+
+def _docx_element_warnings(doc: DocxDocument) -> list[str]:
     warnings: list[str] = []
-    xml = doc.element.xml
-    if "w:txbxContent" in xml:
+    found_txbx = False
+    found_smartart = False
+    found_sdt = False
+
+    parts_to_check = [doc.part]
+    for rel in doc.part.rels.values():
+        if rel.is_external:
+            continue
+        target = getattr(rel, "target_part", None)
+        if target is not None and hasattr(target, "element"):
+            rel_type = (rel.reltype or "").lower()
+            if "/header" in rel_type or "/footer" in rel_type:
+                parts_to_check.append(target)
+
+    for part in parts_to_check:
+        xml = part.element.xml
+        if "w:txbxContent" in xml:
+            found_txbx = True
+        if "dgm:" in xml:
+            found_smartart = True
+        if "w:sdt" in xml:
+            found_sdt = True
+
+    if found_txbx:
         warnings.append(
-            "Document contains text boxes; text inside shapes/text boxes may not be replaced."
+            "Document contains text box(es); matching text inside text boxes is scanned "
+            "and replaced where accessible. Verify visual layout in Word."
         )
-    if "dgm:" in xml:
+    if found_sdt:
+        warnings.append(
+            "Document contains Word content control(s); matching text inside controls is "
+            "scanned and replaced where editable."
+        )
+    if found_smartart:
         warnings.append("Document contains SmartArt graphics; SmartArt labels are not modified.")
     return warnings
 
 
+def _replace_in_xml_segments(
+    segments: list[tuple[int, int, Any | None]],
+    approved: list[tuple[int, int, str]],
+) -> int:
+    """Replace matched spans directly inside <w:t> elements preserving all run styling."""
+    if not approved or not segments:
+        return 0
+
+    applied = 0
+    for m_start, m_end, replacement in sorted(approved, key=lambda x: x[0], reverse=True):
+        inserted = False
+        for seg_start, seg_end, elem in segments:
+            if elem is None or seg_end <= m_start or seg_start >= m_end:
+                continue
+            cur_text = elem.text or ""
+            local_start = max(0, m_start - seg_start)
+            local_end = min(seg_end - seg_start, m_end - seg_start)
+            prefix = cur_text[:local_start]
+            suffix = cur_text[local_end:]
+            new_text = f"{prefix}{replacement}{suffix}" if not inserted else f"{prefix}{suffix}"
+            elem.text = new_text
+            if new_text and (new_text[0].isspace() or new_text[-1].isspace()):
+                elem.set(_XML_SPACE, "preserve")
+            inserted = True
+        if inserted:
+            applied += 1
+    return applied
+
+
 def _analyze_docx(file_path: Path, rules: list[ReplaceRule]) -> dict[str, Any]:
     doc = DocxDocument(str(file_path))
-    paragraphs = _iter_docx_paragraphs(doc)
+    paragraphs = _iter_docx_xml_paragraphs(doc)
     matches: list[dict[str, Any]] = []
+    rule_counts = _init_rule_counts(rules)
 
-    for loc_id, para in paragraphs:
-        text = "".join(run.text for run in para.runs)
+    for loc_id, location_label, p_elem in paragraphs:
+        text, _segments = _extract_paragraph_segments(p_elem)
         if not text:
             continue
         found = _find_non_overlapping_matches(text, rules)
         for m_idx, (start, end, rule) in enumerate(found):
-            location_label = (
-                "Header"
-                if loc_id.startswith("hdr_")
-                else "Footer"
-                if loc_id.startswith("ftr_")
-                else "Table"
-                if "_t" in loc_id
-                else "Body"
-            )
+            rule_counts[rule.rule_id] = rule_counts.get(rule.rule_id, 0) + 1
             matches.append(
                 {
                     "match_id": f"docx_{loc_id}_{start}_{end}_{m_idx}",
@@ -527,47 +743,12 @@ def _analyze_docx(file_path: Path, rules: list[ReplaceRule]) -> dict[str, Any]:
         "total_pages": 1,
         "pages_analyzed": 1,
         "matches_count": len(matches),
+        "rule_counts": rule_counts,
         "pages_with_matches": [1] if matches else [],
         "scanned_pages": [],
         "matches": matches,
-        "warnings": _has_docx_unsupported_elements(doc),
+        "warnings": _docx_element_warnings(doc),
     }
-
-
-def _replace_in_paragraph_runs(
-    para: Paragraph,
-    approved: list[tuple[int, int, str]],
-) -> int:
-    """Replace matched spans across runs preserving original run formatting."""
-    if not approved or not para.runs:
-        return 0
-    # Build (start, end, run) map
-    spans: list[tuple[int, int, Any]] = []
-    pos = 0
-    for run in para.runs:
-        length = len(run.text)
-        spans.append((pos, pos + length, run))
-        pos += length
-
-    # Apply from end to start so earlier offsets remain exact
-    applied = 0
-    for m_start, m_end, replacement in sorted(approved, key=lambda x: x[0], reverse=True):
-        inserted = False
-        for r_start, r_end, run in spans:
-            if r_end <= m_start or r_start >= m_end:
-                continue
-            local_start = max(0, m_start - r_start)
-            local_end = min(r_end - r_start, m_end - r_start)
-            prefix = run.text[:local_start]
-            suffix = run.text[local_end:]
-            if not inserted:
-                run.text = f"{prefix}{replacement}{suffix}"
-                inserted = True
-            else:
-                run.text = f"{prefix}{suffix}"
-        if inserted:
-            applied += 1
-    return applied
 
 
 def _apply_docx_replacements(
@@ -579,7 +760,8 @@ def _apply_docx_replacements(
 ) -> None:
     t0 = time.perf_counter()
     doc = DocxDocument(str(document.file_path))
-    paragraphs = _iter_docx_paragraphs(doc)
+    paragraphs = _iter_docx_xml_paragraphs(doc)
+    rule_counts = _init_rule_counts(rules)
 
     total_matches = 0
     succeeded = 0
@@ -588,19 +770,20 @@ def _apply_docx_replacements(
 
     job.update_progress(
         status=JobStatus.PROCESSING,
-        stage="Replacing text in DOCX paragraphs, tables, headers & footers",
+        stage="Scanning & replacing text across DOCX XML parts",
         total_pages=max(1, len(paragraphs)),
         processed_pages=0,
     )
 
-    for idx, (loc_id, para) in enumerate(paragraphs, start=1):
+    for idx, (loc_id, _label, p_elem) in enumerate(paragraphs, start=1):
         job.check_cancelled()
-        text = "".join(run.text for run in para.runs)
+        text, segments = _extract_paragraph_segments(p_elem)
         if text:
             found = _find_non_overlapping_matches(text, rules)
             total_matches += len(found)
             approved: list[tuple[int, int, str]] = []
             for m_idx, (start, end, rule) in enumerate(found):
+                rule_counts[rule.rule_id] = rule_counts.get(rule.rule_id, 0) + 1
                 match_id = f"docx_{loc_id}_{start}_{end}_{m_idx}"
                 if match_id in excluded_ids:
                     skipped += 1
@@ -608,24 +791,33 @@ def _apply_docx_replacements(
                     approved.append((start, end, rule.replace_text))
             if approved:
                 try:
-                    succeeded += _replace_in_paragraph_runs(para, approved)
+                    succeeded += _replace_in_xml_segments(segments, approved)
                 except Exception:
                     failed += len(approved)
         if idx % 20 == 0 or idx == len(paragraphs):
             job.update_progress(processed_pages=idx)
 
-    job.warnings.extend(_has_docx_unsupported_elements(doc))
-    job.update_progress(status=JobStatus.FINALIZING, stage="Saving modified DOCX")
-
+    job.warnings.extend(_docx_element_warnings(doc))
     stem = Path(document.filename).stem
     target_name = sanitize_filename(output_filename or f"{stem}_replaced.docx")
     if not target_name.lower().endswith(".docx"):
         target_name = sanitize_filename(f"{target_name}.docx")
-
     out_path = job.work_dir / target_name
-    doc.save(str(out_path))
-    duration = round(time.perf_counter() - t0, 3)
 
+    # CRITICAL FIX: Avoid re-serializing/shrinking DOCX when zero replacements occurred!
+    no_changes = succeeded == 0
+    if no_changes:
+        shutil.copy2(document.file_path, out_path)
+        job.warnings.append(
+            "No matching text was replaced. The original DOCX file was preserved byte-for-byte."
+        )
+        redaction_mode = "unchanged_original_copy"
+    else:
+        job.update_progress(status=JobStatus.FINALIZING, stage="Saving modified DOCX")
+        doc.save(str(out_path))
+        redaction_mode = "ooxml_run_preserving"
+
+    duration = round(time.perf_counter() - t0, 3)
     job.output_path = out_path
     job.output_filename = target_name
     job.output_media_type = (
@@ -636,14 +828,16 @@ def _apply_docx_replacements(
         "pages_analyzed": 1,
         "total_pages": 1,
         "total_matches": total_matches,
+        "rule_counts": rule_counts,
         "succeeded": succeeded,
         "skipped": skipped,
         "failed": failed,
+        "no_changes": no_changes,
         "scanned_pages": [],
         "duration_seconds": duration,
         "original_size_bytes": document.size_bytes,
         "output_size_bytes": out_path.stat().st_size,
-        "redaction_mode": "run_preserving_xml",
+        "redaction_mode": redaction_mode,
     }
 
 
@@ -656,7 +850,8 @@ def analyze_document_matches(
         raise ValidationError("Add at least one replacement rule with text to find.")
     if document.is_encrypted:
         raise ValidationError(
-            "Cannot analyze a password-protected document.", code="PASSWORD_REQUIRED"
+            "Cannot analyze a password-protected document.",
+            code="PASSWORD_REQUIRED",
         )
     if document.extension == ".pdf":
         selected = (
@@ -683,7 +878,8 @@ def smart_replace_task(
         raise ValidationError("Add at least one replacement rule with text to find.")
     if document.is_encrypted:
         raise ValidationError(
-            "Cannot modify a password-protected document.", code="PASSWORD_REQUIRED"
+            "Cannot modify a password-protected document.",
+            code="PASSWORD_REQUIRED",
         )
 
     excluded = set(excluded_match_ids or [])

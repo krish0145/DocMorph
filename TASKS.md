@@ -26,6 +26,8 @@
 - [x] Split PDF (6 modes, custom ranges, single PDF & ZIP export)
 - [x] Embed complete verbatim GNU AGPLv3 text in `LICENSE`
 - [x] Phase 2 automated & E2E tests (`pytest`: 15/15 passed, `ruff`: 0 errors, frontend `tsc` + `build` passed) & commit
+- [x] **Phase 2 Stabilization:** Fix DOCX Smart Replace (all headers/footers, `<w:txbxContent>`, `<w:sdt>`, `<w:hyperlink>`, nested tables, NBSP, `rel.is_external` guard), zero-match byte-for-byte copy, per-rule counts, stale UI invalidation, amber "No Matching Text Found" banner (`pytest`: 17/17 passed, `ruff`: 0 errors, frontend build passed)
+- [x] Draft `docs/PHASE3_PLAN.md` (OCR-assisted image text editing, DOCX Live Preview, DOCX Remove Pages, Universal Document Format matrix)
 - [ ] **STOP and wait for user approval before Phase 3**
 
 ## Phase 3 — Advanced Tools (Pending Approval; ask before installing Tesseract & LibreOffice)

@@ -13,20 +13,39 @@ interface ResultsPanelProps {
 export function ResultsPanel({ job, stats = [], onPreview, onReset }: ResultsPanelProps) {
   const [customName, setCustomName] = useState(job.output?.filename ?? '');
   const isPdf = (job.output?.media_type ?? '').includes('pdf');
+  const noChanges = Boolean(job.metadata.no_changes);
   const downloadUrl = getJobDownloadUrl(job.job_id, customName || undefined, false);
   const inlineUrl = getJobDownloadUrl(job.job_id, undefined, true);
 
   return (
-    <div className="space-y-5 rounded-2xl border border-dm-success/35 bg-dm-card p-5 sm:p-6">
+    <div
+      className={`space-y-5 rounded-2xl border bg-dm-card p-5 sm:p-6 ${
+        noChanges ? 'border-dm-warning/45' : 'border-dm-success/35'
+      }`}
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dm-success/15 text-dm-success">
-            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              noChanges
+                ? 'bg-dm-warning/15 text-dm-warning'
+                : 'bg-dm-success/15 text-dm-success'
+            }`}
+          >
+            {noChanges ? (
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            )}
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-dm-primary">Processing Complete</h3>
+            <h3 className="text-lg font-semibold text-dm-primary">
+              {noChanges ? 'No Matching Text Found' : 'Processing Complete'}
+            </h3>
             <p className="text-xs text-dm-muted">
-              {job.output?.filename}
+              {noChanges
+                ? 'Zero replacements were applied. Original file preserved untouched.'
+                : job.output?.filename}
               {job.output?.size_bytes != null ? ` · ${formatBytes(job.output.size_bytes)}` : ''}
               {job.elapsed_seconds !== null ? ` · ${job.elapsed_seconds.toFixed(2)}s` : ''}
             </p>

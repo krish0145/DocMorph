@@ -405,3 +405,177 @@ def test_merge_and_split_pdfs(client: TestClient) -> None:
     zbytes = client.get(f"/api/v1/jobs/{split_job['job_id']}/download").content
     with zipfile.ZipFile(io.BytesIO(zbytes)) as zf:
         assert len(zf.namelist()) == 2
+
+
+def _make_complex_docx() -> bytes:
+    """Create a synthetic DOCX with first-page header, even-page header, hyperlink,
+    content control (<w:sdt>), text box (<w:txbxContent>), nested table, and NBSP."""
+    from lxml import etree
+
+    w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    doc = DocxDocument()
+    doc.settings.odd_and_even_pages_header_footer = True
+    section = doc.sections[0]
+    section.different_first_page_header_footer = True
+
+    # Default, First-page, Even-page headers
+    section.header.paragraphs[0].text = "Default Header: Rahul Sharma"
+    section.first_page_header.paragraphs[0].text = "First Page Header: Rahul\u00a0Sharma"
+    section.even_page_header.paragraphs[0].text = "Even Header: 2400112001"
+
+    # Text box inside default header XML
+    txbx_xml = f"""
+    <w:r xmlns:w="{w_ns}">
+      <w:pict>
+        <v:shape xmlns:v="urn:schemas-microsoft-com:vml">
+          <v:textbox>
+            <w:txbxContent>
+              <w:p><w:r><w:t>Header Box: Rahul Sharma (2400112001)</w:t></w:r></w:p>
+            </w:txbxContent>
+          </v:textbox>
+        </v:shape>
+      </w:pict>
+    </w:r>
+    """
+    section.header.paragraphs[0]._p.append(etree.fromstring(txbx_xml))
+
+    # Content control (<w:sdt>) inside body
+    sdt_xml = f"""
+    <w:sdt xmlns:w="{w_ns}">
+      <w:sdtContent>
+        <w:p><w:r><w:t>SDT Control: Rahul Sharma</w:t></w:r></w:p>
+      </w:sdtContent>
+    </w:sdt>
+    """
+    doc.element.body.append(etree.fromstring(sdt_xml))
+
+    # Hyperlink inside body paragraph
+    rel_id = doc.part.relate_to(
+        "https://example.org",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True,
+    )
+    hl_para = doc.add_paragraph()
+    hl_xml = f"""
+    <w:hyperlink xmlns:w="{w_ns}" xmlns:r="{r_ns}" r:id="{rel_id}">
+      <w:r><w:t>Link: Rahul Sharma</w:t></w:r>
+    </w:hyperlink>
+    """
+    hl_para._p.append(etree.fromstring(hl_xml))
+
+    # Nested table
+    outer = doc.add_table(rows=1, cols=1)
+    inner = outer.cell(0, 0).add_table(rows=1, cols=1)
+    inner.cell(0, 0).text = "Nested Cell: 2400112001"
+
+    # Numeric whole-word boundary check paragraph
+    doc.add_paragraph("Valid: (2400112001) | NotWhole: 12400112001 24001120010")
+
+    # Preserve bold style across split runs
+    p_styled = doc.add_paragraph()
+    r1 = p_styled.add_run("Rahul ")
+    r1.bold = True
+    p_styled.add_run("Sharma")
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def test_smart_replace_docx_complex_structures_and_whole_word_numbers(
+    client: TestClient,
+) -> None:
+    raw = _make_complex_docx()
+    doc = _upload_bytes(client, "complex.docx", raw)
+    rules = [
+        {"rule_id": "name", "find_text": "Rahul Sharma", "replace_text": "Aarav Patel"},
+        {
+            "rule_id": "roll",
+            "find_text": "2400112001",
+            "replace_text": "2400112050",
+            "whole_word": True,
+        },
+    ]
+
+    analysis = client.post(
+        "/api/v1/smart-replace/analyze",
+        json={"document_id": doc["document_id"], "rules": rules},
+    ).json()
+    # Expected name matches: default hdr, first-page hdr (NBSP), header box, SDT, link, styled = 6
+    assert analysis["rule_counts"]["name"] == 6
+    # Expected whole-word roll matches: even hdr, header box, nested table, "(2400112001)" = 4
+    # Must NOT match 12400112001 or 24001120010!
+    assert analysis["rule_counts"]["roll"] == 4
+
+    job = client.post(
+        "/api/v1/smart-replace",
+        json={"document_id": doc["document_id"], "rules": rules},
+    ).json()
+    done = _wait_for_job(client, job["job_id"])
+    assert done["status"] == "completed"
+    assert done["metadata"]["no_changes"] is False
+    assert done["metadata"]["succeeded"] == 10
+    assert done["metadata"]["rule_counts"] == {"name": 6, "roll": 4}
+
+    dl = client.get(f"/api/v1/jobs/{job['job_id']}/download")
+    assert dl.status_code == 200
+    # Verify non-whole numbers stayed untouched and replaced text is present in XML
+    with zipfile.ZipFile(io.BytesIO(dl.content)) as zf:
+        all_xml = "\n".join(
+            zf.read(name).decode("utf-8", errors="ignore")
+            for name in zf.namelist()
+            if name.startswith("word/") and name.endswith(".xml")
+        )
+    assert "Aarav Patel" in all_xml
+    assert "2400112050" in all_xml
+    assert "12400112001" in all_xml
+    assert "24001120010" in all_xml
+    # Ensure bold run style persisted
+    reopened = DocxDocument(io.BytesIO(dl.content))
+    styled_runs = [
+        r for p in reopened.paragraphs for r in p.runs if "Aarav Patel" in r.text and r.bold
+    ]
+    assert len(styled_runs) >= 1
+
+
+def test_smart_replace_zero_matches_preserves_original_bytes(client: TestClient) -> None:
+    import hashlib
+
+    # DOCX byte-for-byte preservation (fixes 541 KB -> 388 KB shrinkage bug!)
+    docx_raw = _make_sample_docx()
+    docx_doc = _upload_bytes(client, "untouched.docx", docx_raw)
+    docx_job = client.post(
+        "/api/v1/smart-replace",
+        json={
+            "document_id": docx_doc["document_id"],
+            "rules": [
+                {"rule_id": "miss", "find_text": "NONEXISTENT_TOKEN_XYZ", "replace_text": "X"}
+            ],
+        },
+    ).json()
+    docx_done = _wait_for_job(client, docx_job["job_id"])
+    assert docx_done["status"] == "completed"
+    assert docx_done["metadata"]["no_changes"] is True
+    assert docx_done["metadata"]["succeeded"] == 0
+    assert docx_done["metadata"]["output_size_bytes"] == len(docx_raw)
+    docx_out = client.get(f"/api/v1/jobs/{docx_job['job_id']}/download").content
+    assert hashlib.sha256(docx_out).digest() == hashlib.sha256(docx_raw).digest()
+
+    # PDF byte-for-byte preservation on zero matches
+    pdf_raw = _make_sample_pdf(["Nothing matching here"])
+    pdf_doc = _upload_bytes(client, "untouched.pdf", pdf_raw)
+    pdf_job = client.post(
+        "/api/v1/smart-replace",
+        json={
+            "document_id": pdf_doc["document_id"],
+            "rules": [{"rule_id": "miss", "find_text": "MISSING_XYZ", "replace_text": "Y"}],
+        },
+    ).json()
+    pdf_done = _wait_for_job(client, pdf_job["job_id"])
+    assert pdf_done["status"] == "completed"
+    assert pdf_done["metadata"]["no_changes"] is True
+    assert pdf_done["metadata"]["output_size_bytes"] == len(pdf_raw)
+    pdf_out = client.get(f"/api/v1/jobs/{pdf_job['job_id']}/download").content
+    assert hashlib.sha256(pdf_out).digest() == hashlib.sha256(pdf_raw).digest()

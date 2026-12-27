@@ -5,6 +5,18 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-27 (Phase 2 Stabilization)
+
+### Fixed
+- **Smart Replace DOCX matching:** Upgraded OOXML engine to scan ALL Word XML parts (`word/document.xml`, default/first-page/even-page/custom headers & footers), `<w:txbxContent>` text boxes, `<w:sdt>` content controls, `<w:hyperlink>`, `<w:ins>`, nested tables, `<w:tab/>`, `<w:br/>`, and non-breaking spaces (`\u00a0`, `\u2007`, `\u202f`).
+- **Smart Replace external relationship crash:** Guarded `rel.target_part` access with `if rel.is_external: continue` (caught by regression test with external hyperlinks).
+- **Zero-match file shrinkage bug:** When `succeeded == 0` (DOCX or PDF), output is now a byte-for-byte copy of the original file (`shutil.copy2`) instead of re-serializing/shrinking the archive (fixes 541 KB → 388 KB DOCX bug).
+- **Smart Replace UI:** Invalidates stale analysis/job/preview whenever rules, page ranges, or uploaded documents change; displays per-rule match counts; shows amber **"No Matching Text Found"** banner instead of misleading green success when zero replacements occur.
+
+### Added
+- Synthetic DOCX regression tests covering complex Word structures, numeric whole-word boundaries, bold run preservation, and SHA-256 byte-for-byte no-op verification (`17/17` tests passing).
+- `docs/PHASE3_PLAN.md` detailing OCR-assisted image text editing, DOCX Live Preview, DOCX Remove Pages, and the Universal Document Format compatibility matrix.
+
 ## [0.2.0] - 2026-12-27 (Phase 2 — Core Document Tools)
 
 ### Added

@@ -1,15 +1,15 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 2 completed & verified)_
+_Last updated: 2026-12-27 (Phase 2 Stabilization Milestone completed)_
 
 ## Current Phase
-- **Phase 2 — Core Document Tools** (Completed & Verified — awaiting user approval for Phase 3)
-- **Next milestone:** Request user approval for Phase 3 (and permission before installing Tesseract OCR / LibreOffice).
+- **Phase 2 Stabilization** (Completed & Verified — awaiting user approval for Phase 3 & Universal Document Format expansion)
+- **Next milestone:** Request user approval for Phase 3 plan (`docs/PHASE3_PLAN.md`) and permission to install Tesseract OCR & LibreOffice.
 
 ## Feature Status Matrix (Honest)
 | # | Feature | Phase | Backend | Frontend | Verified |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | Smart Replace | Phase 2 | Implemented (PDF true redaction + DOCX run-preserving) | Implemented + Match review + Side-by-side preview | Yes (`pytest` + live E2E) |
+| 1 | Smart Replace | Phase 2 | Fixed OOXML XML traversal (all headers/footers, text boxes, SDTs, hyperlinks, nested tables, NBSP), byte-for-byte no-op copy, per-rule counts | Fixed stale result invalidation, per-rule counts, honest "No Matching Text Found" banner | Yes (`17/17 pytest` + live E2E) |
 | 2 | Extract Text | Phase 2 | Modes A & C implemented; Mode B gated on Tesseract | Implemented + Editable preview + Copy/Search | Yes (`pytest`) |
 | 3 | OCR Scanner | Phase 3 | Not started | Honest planned UI page | No |
 | 4 | Remove Pages | Phase 2 | Implemented + blank-page detection + zero-page guard | Implemented + Thumbnails + Range input | Yes (`pytest`) |

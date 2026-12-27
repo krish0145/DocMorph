@@ -54,9 +54,7 @@ export default function SmartReplacePage() {
   const [error, setError] = useState<string | null>(null);
   const { job, reset: resetJob } = useJobMonitor(jobId);
 
-  const resetAll = () => {
-    if (doc) void deleteDocument(doc.document_id).catch(() => undefined);
-    setDoc(null);
+  const invalidateResults = () => {
     setAnalysis(null);
     setExcludedIds(new Set());
     setJobId(null);
@@ -65,22 +63,28 @@ export default function SmartReplacePage() {
     resetJob();
   };
 
+  const resetAll = () => {
+    if (doc) void deleteDocument(doc.document_id).catch(() => undefined);
+    setDoc(null);
+    invalidateResults();
+  };
+
   const updateRule = (id: string, patch: Partial<ReplaceRuleInput>) => {
     setRules((prev) => prev.map((r) => (r.rule_id === id ? { ...r, ...patch } : r)));
-    setAnalysis(null);
+    invalidateResults();
   };
 
   const handleAddRule = (preset?: { find: string; replace: string }) => {
     setRules((prev) => [...prev, makeRule(prev.length + 1, preset?.find ?? '', preset?.replace ?? '')]);
-    setAnalysis(null);
+    invalidateResults();
   };
 
   const handleRemoveRule = (id: string) => {
     setRules((prev) => (prev.length > 1 ? prev.filter((r) => r.rule_id !== id) : prev));
-    setAnalysis(null);
+    invalidateResults();
   };
 
-  const validRules = rules.filter((r) => r.find_text.trim().length > 0);
+  const validRules = rules.filter((r) => r.find_text.length > 0 && r.find_text.trim().length > 0);
 
   const handleAnalyze = async () => {
     if (!doc) return;
@@ -249,27 +253,40 @@ export default function SmartReplacePage() {
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap gap-4 text-xs text-dm-muted">
-                  <label className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={rule.case_sensitive}
-                      onChange={(e) =>
-                        updateRule(rule.rule_id, { case_sensitive: e.target.checked })
-                      }
-                      className="rounded border-dm-border accent-dm-accent"
-                    />
-                    Case-sensitive
-                  </label>
-                  <label className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={rule.whole_word}
-                      onChange={(e) => updateRule(rule.rule_id, { whole_word: e.target.checked })}
-                      className="rounded border-dm-border accent-dm-accent"
-                    />
-                    Whole word only
-                  </label>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-dm-muted">
+                  <div className="flex flex-wrap gap-4">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={rule.case_sensitive}
+                        onChange={(e) =>
+                          updateRule(rule.rule_id, { case_sensitive: e.target.checked })
+                        }
+                        className="rounded border-dm-border accent-dm-accent"
+                      />
+                      Case-sensitive
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={rule.whole_word}
+                        onChange={(e) => updateRule(rule.rule_id, { whole_word: e.target.checked })}
+                        className="rounded border-dm-border accent-dm-accent"
+                      />
+                      Whole word only
+                    </label>
+                  </div>
+                  {analysis?.rule_counts && rule.rule_id in analysis.rule_counts && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                        analysis.rule_counts[rule.rule_id] > 0
+                          ? 'bg-dm-success/15 text-dm-success'
+                          : 'bg-dm-warning/15 text-dm-warning'
+                      }`}
+                    >
+                      {analysis.rule_counts[rule.rule_id]} match(es)
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -286,7 +303,7 @@ export default function SmartReplacePage() {
                 value={pageRange}
                 onChange={(e) => {
                   setPageRange(e.target.value);
-                  setAnalysis(null);
+                  invalidateResults();
                 }}
                 placeholder="e.g., 1, 2-5"
                 className="w-full rounded-lg border border-dm-border bg-dm-bg px-3 py-2 text-sm text-dm-primary focus:border-dm-accent focus:outline-none"
@@ -441,9 +458,11 @@ export default function SmartReplacePage() {
             {
               label: 'Mode',
               value:
-                job.metadata.redaction_mode === 'true_content_removal'
-                  ? 'True PDF Redaction'
-                  : 'Run-Preserving XML',
+                job.metadata.redaction_mode === 'unchanged_original_copy'
+                  ? 'Unchanged Copy'
+                  : job.metadata.redaction_mode === 'true_content_removal'
+                    ? 'True PDF Redaction'
+                    : 'OOXML Run-Preserving',
             },
           ]}
         />

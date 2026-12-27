@@ -141,6 +141,7 @@ export interface SmartReplaceAnalysis {
   total_pages: number;
   pages_analyzed: number;
   matches_count: number;
+  rule_counts?: Record<string, number>;
   pages_with_matches: number[];
   scanned_pages: number[];
   matches: SmartReplaceMatch[];

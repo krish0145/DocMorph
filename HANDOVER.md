@@ -3,12 +3,12 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 2 — Core Document Tools (**Complete & Verified**; paused awaiting user approval for Phase 3)
+- **Phase:** Phase 2 Stabilization (**Complete & Verified**; paused awaiting user approval for Phase 3)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 2 milestone commit (see `git log -1`)
-- **Live tools (6):** Smart Replace, Extract Text (Modes A & C), Live Document Preview, Remove Pages, Merge PDF, Split PDF.
-- **Planned tools (6, Phase 3):** OCR Scanner, Convert Files, Compress PDF, Organize PDF, Extract Images, Add Watermark.
+- **Last verified commit:** Phase 2 stabilization milestone commit (see `git log -1`)
+- **Live tools (6):** Smart Replace (PDF + full OOXML DOCX), Extract Text (Modes A & C), Live Document Preview (PDF), Remove Pages (PDF), Merge PDF, Split PDF.
+- **Phase 3 roadmap:** See `docs/PHASE3_PLAN.md` for Sections B/C/D and the Universal Document Format compatibility matrix (PDF, DOCX, DOC, TXT, MD, images).
 
 ## Quick Resume Instructions for Any Future Agent
 1. Read `AGENTS.md`, `PROJECT_STATUS.md`, and `TASKS.md` (do not re-audit the whole repo blindly).
