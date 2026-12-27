@@ -5,6 +5,19 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-27 (Phase 5 — Security, Privacy & Quality Assurance)
+
+### Security
+- Added `validate_docx_archive_safety()` in `backend/app/core/security.py` blocking ZIP bombs (`>100×` ratio or `>512 MiB` uncompressed), `>5,000` entries, path-traversal ZIP members (`../` or absolute), and embedded VBA macros (`word/vbaProject.bin`, `vbaData.xml`).
+- Added HTTP security headers middleware in `backend/app/main.py` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`).
+- Re-sanitized `Content-Disposition` filename in `stream_document_file` (`backend/app/api/routes/documents.py`).
+- Fixed terminal-status cleanup ordering race in `backend/app/core/job_manager.py` (removes `record.work_dir` before publishing `FAILED`/`CANCELLED` status).
+
+### Added / Updated
+- Created `SECURITY_REPORT.md` documenting findings, mitigations, `npm audit` upstream advisories (`react-router-dom` v6→v7 deferred cleanly), Git-history secret/hygiene audit, privacy verification, and release readiness.
+- Updated `THIRD_PARTY_LICENSES.md` with exact installed Python package versions and verified licenses via `importlib.metadata`.
+- Added 14 synthetic security tests in `backend/tests/test_phase5_security.py`.
+
 ## [0.4.0] - 2026-12-27 (Phase 4 — Performance Optimization & Resource Management)
 
 ### Improved

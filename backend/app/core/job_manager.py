@@ -221,12 +221,12 @@ class JobManager:
                 record.stage = "Completed"
                 record.finished_at = time.time()
             except JobCancelledException:
-                record.status = JobStatus.CANCELLED
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
                 record.stage = "Cancelled"
                 record.finished_at = time.time()
-                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+                record.status = JobStatus.CANCELLED
             except JobTimeoutException:
-                record.status = JobStatus.FAILED
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
                 record.stage = "Timed out"
                 record.error_code = "PROCESSING_TIMEOUT"
                 record.error_message = (
@@ -237,24 +237,24 @@ class JobManager:
                     "Try a smaller page range or raise DOCMORPH_JOB_TIMEOUT_SECONDS."
                 )
                 record.finished_at = time.time()
-                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
-            except DocMorphError as exc:
                 record.status = JobStatus.FAILED
+            except DocMorphError as exc:
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
                 record.stage = "Failed"
                 record.error_code = exc.code
                 record.error_message = exc.message
                 record.recovery_hint = exc.recovery_hint
                 record.finished_at = time.time()
-                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+                record.status = JobStatus.FAILED
             except Exception:
                 logger.error("Job %s failed with an unexpected internal error.", record.operation)
-                record.status = JobStatus.FAILED
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
                 record.stage = "Failed"
                 record.error_code = "PROCESSING_ERROR"
                 record.error_message = "Document processing failed unexpectedly."
                 record.recovery_hint = "Verify the input file is valid and try again."
                 record.finished_at = time.time()
-                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+                record.status = JobStatus.FAILED
 
         self.executor.submit(_runner)
         return record

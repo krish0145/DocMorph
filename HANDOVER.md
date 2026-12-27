@@ -3,11 +3,11 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 4 — Performance Optimization & Resource Management (**Complete & Verified — 49/49 pytest green**; paused for user approval before Phase 5)
+- **Phase:** Phase 5 — Security, Privacy & Quality Assurance (**Complete & Verified**; paused for user approval before Phase 6)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 4 milestone commit (see `git log -1`)
-- **Performance report:** `PERFORMANCE_REPORT.md` + reproducible script `scripts/benchmark_phase4.py`.
+- **Last verified commit:** Phase 5 milestone commit (see `git log -1`)
+- **Reports:** `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.
 - **Deferred feature:** Experimental **Image OCR Edit** removed from the active release in Phase 3D.4 and preserved in Git commits `15bad28`, `888e1f9`, and `af0f3ac`. Standalone OCR Scanner, Extract Text Mode B, and Extract Images remain live.

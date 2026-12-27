@@ -3,32 +3,34 @@
 DocMorph is licensed under **`AGPL-3.0-or-later`** (subject to final verification in Phase 5).
 This document tracks every direct dependency and optional external binary, its license, and copyleft obligations.
 
-> Exact installed versions and license strings will be re-verified programmatically (`pip-licenses` / package metadata & `npm`) during Phase 5.
+> Exact installed Python versions and license metadata verified via `importlib.metadata` in Phase 5 (`2026-12-27`). `pip-audit` is not installed in this environment.
 
 ## Backend Python Dependencies (`backend/requirements.txt`)
 
-| Package | Declared License | Role | Obligation / Notes |
-| :--- | :--- | :--- | :--- |
-| `fastapi` | MIT | REST API framework | Permissive |
-| `uvicorn` | BSD-3-Clause | ASGI server | Permissive |
-| `pydantic` | MIT | Schema & settings validation | Permissive |
-| `pydantic-settings` | MIT | Environment config | Permissive |
-| `python-multipart` | Apache-2.0 | Multipart upload parsing | Permissive |
-| `pymupdf` (`fitz`) | **AGPL-3.0** (dual commercial) | PDF parsing, text extraction, redaction, rendering | **Strong copyleft** — drives DocMorph's AGPL-3.0-or-later license |
-| `pypdf` | BSD-3-Clause | PDF structure, merge/split/metadata | Permissive |
-| `pillow` | MIT-CMU (HPND) | Image processing & preprocessing | Permissive |
-| `python-docx` | MIT | DOCX reading/writing | Permissive |
-| `reportlab` | BSD-3-Clause | PDF generation (TXT→PDF, watermarks) | Permissive |
-| `pytesseract` | Apache-2.0 | Python wrapper for Tesseract CLI | Permissive |
-| `pdf2docx` | MIT | PDF→DOCX conversion (`0.5.13`, verified with PyMuPDF `1.28.2`) | Inherits PyMuPDF AGPL-3.0 at distribution |
-| `opencv-python-headless` | Apache-2.0 | Optional OCR preprocessing & image region editing (`5.1.0.95`) | Permissive |
-| `numpy` | BSD-3-Clause | Numerical array backend for OpenCV/pdf2docx (`2.5.5`) | Permissive |
-| `fonttools` | MIT | Font metrics dependency of `pdf2docx` (`4.69.1`) | Permissive |
-| `fire` | Apache-2.0 | Transitive dependency of `pdf2docx` (`0.7.1`) | Permissive |
-| `termcolor` | MIT | Transitive dependency of `fire` (`3.4.0`) | Permissive |
-| `pytest` *(dev)* | MIT | Automated testing | Dev-only |
-| `httpx` *(dev)* | BSD-3-Clause | FastAPI TestClient transport | Dev-only |
-| `ruff` *(dev)* | MIT | Linting & formatting | Dev-only |
+| Package | Installed Version | Verified License | Role | Obligation / Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `fastapi` | `0.168.5` | MIT | REST API framework | Permissive |
+| `uvicorn` | `0.58.0` | BSD-3-Clause | ASGI server | Permissive |
+| `pydantic` | `2.14.4` | MIT | Schema & settings validation | Permissive |
+| `pydantic-settings` | `2.16.4` | MIT | Environment config | Permissive |
+| `python-multipart` | `0.0.37` | Apache-2.0 | Multipart upload parsing | Permissive |
+| `pymupdf` (`fitz`) | `1.28.2` | **AGPL-3.0** (dual commercial) | PDF parsing, text extraction, redaction, rendering | **Strong copyleft** — drives DocMorph's AGPL-3.0-or-later license |
+| `pypdf` | `5.9.0` | BSD-3-Clause | PDF structure, merge/split/metadata | Permissive |
+| `pillow` | `11.3.0` | MIT-CMU (HPND) | Image processing & preprocessing | Permissive |
+| `python-docx` | `1.2.0` | MIT | DOCX reading/writing | Permissive |
+| `reportlab` | `4.5.1` | BSD-3-Clause | PDF generation (TXT→PDF, watermarks) | Permissive |
+| `pytesseract` | `0.3.13` | Apache-2.0 | Python wrapper for Tesseract CLI | Permissive |
+| `pdf2docx` | `0.5.13` | MIT | PDF→DOCX conversion (verified with PyMuPDF `1.28.2`) | Inherits PyMuPDF AGPL-3.0 at distribution |
+| `opencv-python-headless` | `5.1.0.95` | Apache-2.0 | OCR preprocessing & image utilities | Permissive |
+| `numpy` | `2.5.5` | BSD-3-Clause / MIT / Zlib | Numerical array backend for OpenCV/pdf2docx | Permissive |
+| `lxml` | `6.2.1` | BSD-3-Clause | XML engine for `python-docx` | Permissive |
+| `fonttools` | `4.69.1` | MIT | Font metrics dependency of `pdf2docx` | Permissive |
+| `fire` | `0.7.1` | Apache-2.0 | Transitive dependency of `pdf2docx` | Permissive |
+| `termcolor` | `3.4.0` | MIT | Transitive dependency of `fire` | Permissive |
+| `certifi` | `2026.11.20` | MPL-2.0 | Transitive TLS CA bundle | File-level copyleft |
+| `pytest` *(dev)* | `8.4.2` | MIT | Automated testing | Dev-only |
+| `httpx` *(dev)* | `0.29.0` | BSD-3-Clause | FastAPI TestClient transport | Dev-only |
+| `ruff` *(dev)* | `0.17.8` | MIT | Linting & formatting | Dev-only |
 
 ## Optional External System Binaries (Not Bundled)
 

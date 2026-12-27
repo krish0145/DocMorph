@@ -14,6 +14,7 @@ from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.format_manager import convert_with_libreoffice
+from app.core.security import sanitize_filename
 from app.core.session import get_session_id
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -75,11 +76,12 @@ async def get_document_info(document_id: str, request: Request) -> dict:
 async def stream_document_file(document_id: str, request: Request) -> FileResponse:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
+    safe_name = sanitize_filename(record.filename)
     return FileResponse(
         path=record.file_path,
         media_type=record.media_type,
-        filename=record.filename,
-        headers={"Content-Disposition": f'inline; filename="{record.filename}"'},
+        filename=safe_name,
+        headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
     )
 
 

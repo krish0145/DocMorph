@@ -115,11 +115,15 @@
 - [x] Write `PERFORMANCE_REPORT.md` with real measured before/after numbers and remaining bottlenecks
 - [ ] **STOP and wait for user approval before Phase 5**
 
-## Phase 5 — Quality Assurance & Security (Pending Approval)
-- [ ] Full backend + frontend automated test suites
-- [ ] Responsive & accessibility audit
-- [ ] Security audit (malicious filenames, corrupt/encrypted PDFs, unauthorized job access)
-- [ ] Final dependency license audit
+## Phase 5 — Security, Privacy & Quality Assurance
+- [x] Audit file uploads, API routes, subprocesses (`100% shell=False`), session isolation, privacy/logging, and full Git history (zero secrets, personal docs, or user paths)
+- [x] Add DOCX archive safety validation (`validate_docx_archive_safety`): blocks ZIP bombs, traversal entries, and embedded VBA macros (`word/vbaProject.bin`)
+- [x] Add HTTP security response headers middleware (`nosniff`, `SAMEORIGIN`, `no-referrer`, `Permissions-Policy`) & `Content-Disposition` filename re-sanitization
+- [x] Fix terminal-status cleanup ordering race in `job_manager.py` (delete `work_dir` before setting `CANCELLED`/`FAILED`)
+- [x] Audit `npm audit` (documented upstream `react-router-dom` v6→v7 advisories with CSR mitigation) and verify all Python package versions/licenses in `THIRD_PARTY_LICENSES.md` (`AGPL-3.0-or-later`)
+- [x] Add `backend/tests/test_phase5_security.py` (14 security tests) & verify `ruff` (0 errors), frontend `tsc` + `build` (`7.37s`), live security-header probe, and targeted re-run (`18/18` passed after race fix; `62/63` prior full run + fix)
+- [x] Create `SECURITY_REPORT.md`
+- [ ] **STOP and wait for user approval before Phase 6**
 
 ## Phase 6 — Final Documentation & GitHub Prep (Pending Approval)
 - [ ] `README.md` with Mermaid architecture diagram

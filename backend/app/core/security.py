@@ -6,6 +6,7 @@ import re
 import secrets
 import subprocess
 import unicodedata
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -104,6 +105,56 @@ def validate_file_extension(filename: str, allowed: set[str] | None = None) -> s
     return ext
 
 
+def validate_docx_archive_safety(
+    file_path: Path,
+    *,
+    max_entries: int = 5000,
+    max_uncompressed_bytes: int = 512 * 1024 * 1024,
+    max_ratio: int = 100,
+) -> None:
+    """Reject ZIP bombs, path-traversal members, and embedded VBA macros in DOCX files."""
+    try:
+        with zipfile.ZipFile(file_path, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > max_entries:
+                raise ValidationError(
+                    "DOCX archive contains too many internal entries.",
+                    code="UNSAFE_ARCHIVE",
+                )
+            total_uncompressed = 0
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                if name.startswith("/") or ".." in name.split("/"):
+                    raise ValidationError(
+                        "DOCX archive contains an unsafe path entry.",
+                        code="UNSAFE_ARCHIVE",
+                    )
+                lower = name.lower()
+                if lower.endswith(("vbaproject.bin", "vbadata.xml")):
+                    raise ValidationError(
+                        "Macro-enabled Word documents are not supported for security reasons.",
+                        code="MACROS_BLOCKED",
+                    )
+                total_uncompressed += max(0, info.file_size)
+                if total_uncompressed > max_uncompressed_bytes:
+                    raise ValidationError(
+                        "DOCX archive expands beyond safe uncompressed size limits.",
+                        code="ZIP_BOMB_BLOCKED",
+                    )
+                if info.file_size >= 1024 * 1024:
+                    compressed = max(1, info.compress_size)
+                    if (info.file_size / compressed) > max_ratio:
+                        raise ValidationError(
+                            "DOCX archive exhibits suspicious compression ratio.",
+                            code="ZIP_BOMB_BLOCKED",
+                        )
+    except zipfile.BadZipFile as exc:
+        raise ValidationError(
+            "The file is not a valid DOCX archive.",
+            code="CORRUPTED_DOCX",
+        ) from exc
+
+
 def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     """Inspect magic bytes so spoofed extensions are rejected."""
     with file_path.open("rb") as handle:
@@ -125,6 +176,7 @@ def validate_file_signature(file_path: Path, expected_ext: str) -> None:
                 "The file does not appear to be a valid DOCX archive.",
                 code="INVALID_SIGNATURE",
             )
+        validate_docx_archive_safety(file_path)
     elif expected_ext == ".doc":
         if not header.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
             raise ValidationError(
