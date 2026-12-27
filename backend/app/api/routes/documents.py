@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import threading
 from pathlib import Path
 
@@ -47,10 +48,13 @@ def _ensure_preview_pdf(record: DocumentRecord, settings: Settings) -> tuple[Pat
 
         preview_dir = record.work_dir / "_preview_tmp"
         preview_dir.mkdir(parents=True, exist_ok=True)
-        out_pdf = convert_with_libreoffice(
-            record.file_path, "pdf", preview_dir, settings, timeout_seconds=120
-        )
-        out_pdf.replace(cached)
+        try:
+            out_pdf = convert_with_libreoffice(
+                record.file_path, "pdf", preview_dir, settings, timeout_seconds=120
+            )
+            out_pdf.replace(cached)
+        finally:
+            shutil.rmtree(preview_dir, ignore_errors=True)
         # Update accurate rendered page count on the record
         pdf_doc = pymupdf.open(str(cached))
         try:

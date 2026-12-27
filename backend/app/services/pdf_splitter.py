@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import zipfile
 from pathlib import Path
 from typing import Literal
@@ -142,6 +143,9 @@ def split_pdf_task(
                     zf.write(pth, arcname=name)
             media_type = "application/zip"
             is_zip = True
+
+        # Clean up intermediate split PDFs once packaged into final output
+        shutil.rmtree(parts_dir, ignore_errors=True)
 
         job.output_path = out_path
         job.output_filename = final_name

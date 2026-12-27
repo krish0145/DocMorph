@@ -51,6 +51,7 @@ function PdfCanvasPane({
 
   useEffect(() => {
     let active = true;
+    let loadedDoc: pdfjsLib.PDFDocumentProxy | null = null;
     setLoading(true);
     setError(null);
     const loadingTask = pdfjsLib.getDocument({
@@ -63,6 +64,7 @@ function PdfCanvasPane({
           void doc.destroy();
           return;
         }
+        loadedDoc = doc;
         setPdfDoc(doc);
         onDocLoadedRef.current?.(doc);
         setLoading(false);
@@ -75,6 +77,11 @@ function PdfCanvasPane({
 
     return () => {
       active = false;
+      renderTaskRef.current?.cancel();
+      if (loadedDoc) {
+        void loadedDoc.destroy();
+        loadedDoc = null;
+      }
       void loadingTask.destroy();
     };
   }, [url]);
@@ -177,8 +184,11 @@ export function LivePreview({ url, compareUrl, title = 'Document Preview', initi
     setPage((prev) => Math.min(Math.max(1, prev), doc.numPages));
   };
 
+  const searchTokenRef = useRef(0);
+
   const handleSearch = async () => {
     const q = searchQuery.trim().toLowerCase();
+    const token = ++searchTokenRef.current;
     if (!q || !pdfDoc) {
       setSearchHits([]);
       return;
@@ -187,6 +197,7 @@ export function LivePreview({ url, compareUrl, title = 'Document Preview', initi
     const hits: number[] = [];
     const cap = Math.min(pdfDoc.numPages, 250);
     for (let i = 1; i <= cap; i++) {
+      if (searchTokenRef.current !== token) return;
       const p = await pdfDoc.getPage(i);
       const tc = await p.getTextContent();
       const text = tc.items
@@ -195,6 +206,7 @@ export function LivePreview({ url, compareUrl, title = 'Document Preview', initi
         .toLowerCase();
       if (text.includes(q)) hits.push(i);
     }
+    if (searchTokenRef.current !== token) return;
     setSearchHits(hits);
     if (hits.length > 0) setPage(hits[0]);
     setSearching(false);

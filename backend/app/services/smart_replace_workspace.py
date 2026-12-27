@@ -287,14 +287,20 @@ def apply_unified_workspace_task(
         job.warnings.extend(sub_job.warnings)
 
     # --- Finalize: Byte-for-byte original preservation on ZERO effective changes ---
-    no_changes = total_effective_changes == 0 and ext == current_ext
-    if no_changes:
-        shutil.copy2(document.file_path, final_path)
-        job.warnings.append(
-            "No effective changes were applied. The original file was preserved byte-for-byte."
-        )
-    else:
-        shutil.copy2(current_path, final_path)
+    try:
+        no_changes = total_effective_changes == 0 and ext == current_ext
+        if no_changes:
+            shutil.copy2(document.file_path, final_path)
+            job.warnings.append(
+                "No effective changes were applied. The original file was preserved byte-for-byte."
+            )
+        else:
+            shutil.copy2(current_path, final_path)
+    finally:
+        # Release intermediate stage directories immediately to cut temp disk usage (~66%)
+        for stage_dir in (job.work_dir / "stage1_text", job.work_dir / "stage2_pages"):
+            if stage_dir.exists():
+                shutil.rmtree(stage_dir, ignore_errors=True)
 
     media_type = (
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

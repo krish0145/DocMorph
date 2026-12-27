@@ -9,7 +9,7 @@ Supports:
 
 from __future__ import annotations
 
-import io
+import shutil
 from pathlib import Path
 from typing import Literal
 
@@ -114,6 +114,39 @@ def preprocess_image(
     return img
 
 
+def _reconstruct_text_and_conf(data: dict) -> tuple[str, float | None]:
+    """Reconstruct readable lines/paragraphs and mean confidence from ONE image_to_data dict."""
+    n = len(data.get("text", []))
+    confs: list[float] = []
+    paragraphs: dict[tuple[int, int], list[str]] = {}
+    lines: dict[tuple[int, int, int], list[str]] = {}
+    line_order: list[tuple[int, int, int]] = []
+    for i in range(n):
+        word = (data["text"][i] or "").strip()
+        if not word:
+            continue
+        try:
+            c_val = float(data["conf"][i])
+            if c_val >= 0:
+                confs.append(c_val)
+        except (ValueError, TypeError):
+            pass
+        blk = int(data.get("block_num", [0] * n)[i])
+        par = int(data.get("par_num", [0] * n)[i])
+        ln = int(data.get("line_num", [0] * n)[i])
+        key = (blk, par, ln)
+        if key not in lines:
+            lines[key] = []
+            line_order.append(key)
+        lines[key].append(word)
+    for blk, par, ln in line_order:
+        line_text = " ".join(lines[(blk, par, ln)])
+        paragraphs.setdefault((blk, par), []).append(line_text)
+    text = "\n\n".join("\n".join(p_lines) for p_lines in paragraphs.values()).strip()
+    mean_conf = round(sum(confs) / len(confs), 1) if confs else None
+    return text, mean_conf
+
+
 def ocr_image_to_text_and_conf(
     pil_img: Image.Image,
     *,
@@ -121,7 +154,7 @@ def ocr_image_to_text_and_conf(
     settings: Settings,
     preprocess_opts: dict[str, bool] | None = None,
 ) -> tuple[str, float | None]:
-    """Run local Tesseract OCR on one image and return (text, mean_confidence_0_100)."""
+    """Run local Tesseract OCR ONCE and return (text, mean_confidence_0_100)."""
     _cmd, installed_langs, tess_cfg = _configure_tesseract(settings)
     requested = [part.strip() for part in lang.split("+") if part.strip()]
     if not requested:
@@ -143,17 +176,7 @@ def ocr_image_to_text_and_conf(
         config=tess_cfg,
         output_type=pytesseract.Output.DICT,
     )
-    confs = []
-    for c in data.get("conf", []):
-        try:
-            val = float(c)
-            if val >= 0:
-                confs.append(val)
-        except (ValueError, TypeError):
-            continue
-    text = pytesseract.image_to_string(proc_img, lang=lang_arg, config=tess_cfg).strip()
-    mean_conf = round(sum(confs) / len(confs), 1) if confs else None
-    return text, mean_conf
+    return _reconstruct_text_and_conf(data)
 
 
 def ocr_scan_task(
@@ -199,144 +222,151 @@ def ocr_scan_task(
     stem = Path(primary.filename).stem
     image_exts = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"}
 
-    # Build list of (label_page_num, orig_pil_img)
-    page_items: list[tuple[int, Image.Image]] = []
-    if len(documents) == 1 and primary.extension in {".pdf", ".docx", ".doc"}:
-        if primary.is_encrypted:
-            raise ValidationError("Cannot OCR a password-protected PDF.", code="PASSWORD_REQUIRED")
-        pdf_path = primary.file_path
-        if primary.extension in {".docx", ".doc"}:
-            pdf_path = convert_with_libreoffice(primary.file_path, "pdf", job.work_dir, settings)
-            job.warnings.append(
-                f"Word document ({primary.extension.upper()}) rendered via LibreOffice prior to "
-                "OCR. Original Word document is preserved untouched."
-            )
-
-        doc = pymupdf.open(str(pdf_path))
+    def _ocr_single_page(
+        pno: int,
+        orig_img: Image.Image,
+        native_text: str | None,
+        searchable_doc: pymupdf.Document | None,
+        texts_out: list[tuple[int, str]],
+        confs_out: list[float],
+    ) -> None:
+        proc_img: Image.Image | None = None
         try:
-            total = doc.page_count
-            selected = (
-                parse_page_selection(page_range, total)
-                if page_range and page_range.strip()
-                else list(range(1, total + 1))
-            )
-            if len(selected) > settings.max_ocr_pages:
-                raise ValidationError(
-                    f"OCR limit is {settings.max_ocr_pages} pages per job; "
-                    f"selected {len(selected)}."
-                )
-            job.update_progress(
-                status=JobStatus.PROCESSING,
-                stage=f"Rendering & running OCR ({lang_arg})",
-                total_pages=len(selected),
-                processed_pages=0,
-            )
-            for pno in selected:
-                page = doc[pno - 1]
-                existing_text = (page.get_text("text") or "").strip()
-                has_images = bool(page.get_images(full=False))
-                pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
-                pil_img = Image.open(io.BytesIO(pix.tobytes("png")))
-                # Attach existing searchable text only when non-image Word/PDF pages exist
-                # so OCR runs on image content without double-emitting identical text.
-                page_items.append(
-                    (
-                        pno,
-                        pil_img,
-                        existing_text
-                        if (
-                            primary.extension in {".docx", ".doc"}
-                            and not has_images
-                            and len(existing_text) >= 15
-                        )
-                        else None,
-                    )
-                )
-        finally:
-            doc.close()
-    else:
-        for idx, doc_rec in enumerate(documents, start=1):
-            if doc_rec.extension not in image_exts:
-                raise ValidationError(
-                    f"Unsupported input '{doc_rec.filename}' for OCR batch.",
-                )
-            with Image.open(doc_rec.file_path) as im:
-                page_items.append((idx, ImageOps.exif_transpose(im).convert("RGB").copy(), None))
-        job.update_progress(
-            status=JobStatus.PROCESSING,
-            stage=f"Running OCR ({lang_arg})",
-            total_pages=len(page_items),
-            processed_pages=0,
-        )
-
-    texts: list[tuple[int, str]] = []
-    confs: list[float] = []
-    searchable_doc = pymupdf.open() if export_format == "pdf" else None
-
-    try:
-        for idx, (pno, orig_img, native_text) in enumerate(page_items, start=1):
-            job.check_cancelled()
-            job.update_progress(stage=f"Recognizing page {idx} of {len(page_items)} ({lang_arg})")
+            use_prep = any(prep_opts.values())
             if native_text is not None:
-                # Preserve existing searchable text cleanly without duplicating via OCR
-                texts.append((pno, native_text))
+                texts_out.append((pno, native_text))
                 if searchable_doc is not None:
-                    proc_img = preprocess_image(orig_img, **prep_opts)
+                    target_img = preprocess_image(orig_img, **prep_opts) if use_prep else orig_img
+                    if target_img is not orig_img:
+                        proc_img = target_img
                     pdf_bytes = pytesseract.image_to_pdf_or_hocr(
-                        proc_img if any(prep_opts.values()) else orig_img,
-                        lang=lang_arg,
-                        config=tess_cfg,
-                        extension="pdf",
+                        target_img, lang=lang_arg, config=tess_cfg, extension="pdf"
                     )
                     one_page = pymupdf.open(stream=pdf_bytes, filetype="pdf")
                     try:
                         searchable_doc.insert_pdf(one_page)
                     finally:
                         one_page.close()
-                orig_img.close()
-                job.update_progress(processed_pages=idx)
-                continue
+                return
 
-            proc_img = preprocess_image(orig_img, **prep_opts)
-
-            data = pytesseract.image_to_data(
-                proc_img,
-                lang=lang_arg,
-                config=tess_cfg,
-                output_type=pytesseract.Output.DICT,
-            )
-            page_confs = []
-            for c in data.get("conf", []):
-                try:
-                    v = float(c)
-                    if v >= 0:
-                        page_confs.append(v)
-                except (ValueError, TypeError):
-                    continue
-            if page_confs:
-                confs.append(sum(page_confs) / len(page_confs))
-
-            page_text = pytesseract.image_to_string(
-                proc_img, lang=lang_arg, config=tess_cfg
-            ).strip()
-            texts.append((pno, page_text))
-
+            proc_img = preprocess_image(orig_img, **prep_opts) if use_prep else orig_img
             if searchable_doc is not None:
-                # Tesseract builds a searchable PDF with invisible text layer on the image
+                # Single Tesseract invocation builds searchable PDF + extractable text layer
                 pdf_bytes = pytesseract.image_to_pdf_or_hocr(
-                    proc_img if any(prep_opts.values()) else orig_img,
-                    lang=lang_arg,
-                    config=tess_cfg,
-                    extension="pdf",
+                    proc_img, lang=lang_arg, config=tess_cfg, extension="pdf"
                 )
                 one_page = pymupdf.open(stream=pdf_bytes, filetype="pdf")
                 try:
+                    page_text = (one_page[0].get_text("text") or "").strip()
                     searchable_doc.insert_pdf(one_page)
                 finally:
                     one_page.close()
-
+                texts_out.append((pno, page_text))
+            else:
+                # Single Tesseract image_to_data invocation extracts BOTH text & confidence
+                data = pytesseract.image_to_data(
+                    proc_img,
+                    lang=lang_arg,
+                    config=tess_cfg,
+                    output_type=pytesseract.Output.DICT,
+                )
+                page_text, page_conf = _reconstruct_text_and_conf(data)
+                if page_conf is not None:
+                    confs_out.append(page_conf)
+                texts_out.append((pno, page_text))
+        finally:
+            if proc_img is not None and proc_img is not orig_img:
+                proc_img.close()
             orig_img.close()
-            job.update_progress(processed_pages=idx)
+
+    texts: list[tuple[int, str]] = []
+    confs: list[float] = []
+    searchable_doc = pymupdf.open() if export_format == "pdf" else None
+    word_conv_dir: Path | None = None
+
+    try:
+        if len(documents) == 1 and primary.extension in {".pdf", ".docx", ".doc"}:
+            if primary.is_encrypted:
+                raise ValidationError(
+                    "Cannot OCR a password-protected PDF.", code="PASSWORD_REQUIRED"
+                )
+            pdf_path = primary.file_path
+            if primary.extension in {".docx", ".doc"}:
+                word_conv_dir = job.work_dir / "_ocr_word_conv"
+                pdf_path = convert_with_libreoffice(
+                    primary.file_path, "pdf", word_conv_dir, settings
+                )
+                job.warnings.append(
+                    f"Word document ({primary.extension.upper()}) rendered via LibreOffice prior "
+                    "to OCR. Original Word document is preserved untouched."
+                )
+
+            doc = pymupdf.open(str(pdf_path))
+            try:
+                total = doc.page_count
+                selected = (
+                    parse_page_selection(page_range, total)
+                    if page_range and page_range.strip()
+                    else list(range(1, total + 1))
+                )
+                if len(selected) > settings.max_ocr_pages:
+                    raise ValidationError(
+                        f"OCR limit is {settings.max_ocr_pages} pages per job; "
+                        f"selected {len(selected)}."
+                    )
+                job.update_progress(
+                    status=JobStatus.PROCESSING,
+                    stage=f"Running OCR ({lang_arg})",
+                    total_pages=len(selected),
+                    processed_pages=0,
+                )
+                # Incremental page-by-page rendering keeps RAM flat even on large scanned PDFs
+                for idx, pno in enumerate(selected, start=1):
+                    job.check_cancelled()
+                    job.update_progress(
+                        stage=f"Recognizing page {idx} of {len(selected)} ({lang_arg})"
+                    )
+                    page = doc[pno - 1]
+                    existing_text = (page.get_text("text") or "").strip()
+                    has_images = bool(page.get_images(full=False))
+                    pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
+                    pil_img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+                    pix = None
+                    native_text = (
+                        existing_text
+                        if (
+                            primary.extension in {".docx", ".doc"}
+                            and not has_images
+                            and len(existing_text) >= 15
+                        )
+                        else None
+                    )
+                    _ocr_single_page(pno, pil_img, native_text, searchable_doc, texts, confs)
+                    job.update_progress(processed_pages=idx)
+            finally:
+                doc.close()
+                if word_conv_dir and word_conv_dir.exists():
+                    shutil.rmtree(word_conv_dir, ignore_errors=True)
+        else:
+            job.update_progress(
+                status=JobStatus.PROCESSING,
+                stage=f"Running OCR ({lang_arg})",
+                total_pages=len(documents),
+                processed_pages=0,
+            )
+            for idx, doc_rec in enumerate(documents, start=1):
+                job.check_cancelled()
+                if doc_rec.extension not in image_exts:
+                    raise ValidationError(
+                        f"Unsupported input '{doc_rec.filename}' for OCR batch.",
+                    )
+                job.update_progress(
+                    stage=f"Recognizing image {idx} of {len(documents)} ({lang_arg})"
+                )
+                with Image.open(doc_rec.file_path) as im:
+                    pil_img = ImageOps.exif_transpose(im).convert("RGB").copy()
+                _ocr_single_page(idx, pil_img, None, searchable_doc, texts, confs)
+                job.update_progress(processed_pages=idx)
 
         combined = "\n\n".join(
             f"--- Page {pno} ---\n{txt}" if len(texts) > 1 else txt for pno, txt in texts if txt

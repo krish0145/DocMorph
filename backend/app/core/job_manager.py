@@ -48,6 +48,10 @@ class JobCancelledException(Exception):
     """Raised internally inside worker tasks when cooperative cancellation triggers."""
 
 
+class JobTimeoutException(Exception):
+    """Raised internally when a job exceeds settings.job_timeout_seconds."""
+
+
 @dataclass
 class JobRecord:
     """State record for a single document-processing job."""
@@ -61,6 +65,7 @@ class JobRecord:
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
     finished_at: float | None = None
+    timeout_seconds: float | None = None
     status: JobStatus = JobStatus.QUEUED
     progress_percent: float | None = None
     processed_pages: int = 0
@@ -79,6 +84,12 @@ class JobRecord:
     def check_cancelled(self) -> None:
         if self.cancel_event.is_set():
             raise JobCancelledException()
+        if (
+            self.timeout_seconds
+            and self.started_at is not None
+            and (time.time() - self.started_at) > self.timeout_seconds
+        ):
+            raise JobTimeoutException()
 
     def update_progress(
         self,
@@ -189,6 +200,7 @@ class JobManager:
             source_filename=source_filename,
             source_size_bytes=source_size_bytes,
             total_pages=total_pages,
+            timeout_seconds=float(self.settings.job_timeout_seconds),
         )
         with self._lock:
             self._jobs[job_id] = record
@@ -211,6 +223,19 @@ class JobManager:
             except JobCancelledException:
                 record.status = JobStatus.CANCELLED
                 record.stage = "Cancelled"
+                record.finished_at = time.time()
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+            except JobTimeoutException:
+                record.status = JobStatus.FAILED
+                record.stage = "Timed out"
+                record.error_code = "PROCESSING_TIMEOUT"
+                record.error_message = (
+                    f"Processing exceeded the configured timeout "
+                    f"({int(record.timeout_seconds or self.settings.job_timeout_seconds)}s)."
+                )
+                record.recovery_hint = (
+                    "Try a smaller page range or raise DOCMORPH_JOB_TIMEOUT_SECONDS."
+                )
                 record.finished_at = time.time()
                 self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
             except DocMorphError as exc:

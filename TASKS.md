@@ -104,11 +104,16 @@
 - [x] Verify full **`pytest` (`45/45` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`6.83s`), live Unicode proxy E2E probe, and commit Phase 3E
 - [ ] **STOP and wait for user approval before Phase 4**
 
-## Phase 4 — Large-File Hardening (Pending Approval)
-- [ ] End-to-end chunked upload resume/cancel/duplicate tests
-- [ ] SSE progress + cooperative cancellation + subprocess termination
-- [ ] Streaming downloads, disk/memory safeguards, TTL cleanup verification
-- [ ] Synthetic 100 / 500 / 1,000 / 2,000-page benchmarks
+## Phase 4 — Performance Optimization & Resource Management
+- [x] Establish BEFORE baselines (`scripts/benchmark_phase4.py`) on synthetic 100–2,000-page PDFs, 40s DOCX, mixed merge, 1800×1800 PNG, 4-page OCR, and 50 MiB streamed copy
+- [x] Optimize OCR (`ocr_service.py`): single-pass Tesseract (2.29× faster searchable PDF, 1.46× faster TXT), incremental page-by-page rendering via `Image.frombytes`, immediate `_ocr_word_conv` cleanup
+- [x] Immediate intermediate temp cleanup in `smart_replace_workspace.py` (-64–67% disk), `pdf_splitter.py` (-86.8% disk), `pdf_merger.py` (-41.7% disk), and `documents.py` (`_preview_tmp`)
+- [x] Evaluated & reverted `garbage=2` vs `garbage=4, clean=True` on measured output-size regression (`0.26 MB → 0.50 MB`)
+- [x] Cooperative timeout enforcement (`PROCESSING_TIMEOUT`) + cleanup on cancel/timeout in `job_manager.py`
+- [x] Fix PDF.js `loadedDoc.destroy()` memory leak & search cancellation token in `LivePreview.tsx`
+- [x] Add `backend/tests/test_phase4_resources.py` & verify full **`pytest` (`49/49` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`6.38s`)
+- [x] Write `PERFORMANCE_REPORT.md` with real measured before/after numbers and remaining bottlenecks
+- [ ] **STOP and wait for user approval before Phase 5**
 
 ## Phase 5 — Quality Assurance & Security (Pending Approval)
 - [ ] Full backend + frontend automated test suites

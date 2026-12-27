@@ -5,6 +5,18 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-27 (Phase 4 — Performance Optimization & Resource Management)
+
+### Improved
+- **Single-pass incremental OCR (`ocr_service.py`):** Replaced redundant per-page Tesseract calls (up to 3× per page) with single-pass `image_to_data` (TXT/DOCX) and single-pass `image_to_pdf_or_hocr` + PyMuPDF text extraction (searchable PDF), plus incremental page-by-page `Image.frombytes` rendering (2.29× faster searchable PDF OCR, 1.46× faster TXT OCR).
+- **Immediate temp storage cleanup:** Removed intermediate subdirectories right after final output assembly in `smart_replace_workspace.py` (-64–67% disk), `pdf_splitter.py` (-86.8% disk), `pdf_merger.py` (-41.7% disk), and `documents.py` (`_preview_tmp`).
+- **Cooperative job timeout (`job_manager.py`):** Enforced `settings.job_timeout_seconds` inside `JobRecord.check_cancelled()`, returning `PROCESSING_TIMEOUT` and cleaning `work_dir` automatically.
+- **PDF.js memory safety (`LivePreview.tsx`):** Added explicit `loadedDoc.destroy()` cleanup on URL change/unmount and a search cancellation token.
+
+### Added
+- Reproducible synthetic benchmark script `scripts/benchmark_phase4.py` and measured before/after report `PERFORMANCE_REPORT.md`.
+- Phase 4 resource tests in `backend/tests/test_phase4_resources.py` (`49/49` backend tests passing, `ruff`: 0 errors, frontend build: `6.38s`).
+
 ## [0.3.0] - 2026-12-27 (Phase 3E — Final Integration & Polish)
 
 ### Fixed

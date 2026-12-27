@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+
 import pymupdf
 
 from app.config import Settings
@@ -75,10 +77,12 @@ def merge_pdfs_task(
 
             if item.extension == ".pdf":
                 src_path = item.file_path
+                conv_dir = None
             else:
                 if settings is None:
                     raise ValidationError("Server settings required to convert non-PDF documents.")
                 src_path, was_converted = ensure_document_as_pdf(item, job.work_dir, settings)
+                conv_dir = src_path.parent if was_converted else None
                 if was_converted:
                     converted_files.append(item.filename)
 
@@ -99,6 +103,8 @@ def merge_pdfs_task(
                 page_offset += src.page_count
             finally:
                 src.close()
+                if conv_dir and conv_dir.exists() and conv_dir.parent == job.work_dir:
+                    shutil.rmtree(conv_dir, ignore_errors=True)
 
             job.update_progress(processed_pages=index)
 
