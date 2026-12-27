@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest an improvement aligned with DocMorph's local-first, zero-cost scope
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        DocMorph focuses on local-first, open-source (`AGPL-3.0-or-later`), zero-cost document processing.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem or motivation
+      description: What workflow problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the expected behavior and any open-source dependencies required.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any existing tool or workaround you evaluated.

@@ -5,6 +5,18 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-draft] - 2026-12-27 (Phase 6 — Documentation, Installation & Release Prep)
+
+### Added
+- Professional `README.md` with branding, tagline (`Smart Document Toolkit`), all 12 tools, measured Phase 4 benchmarks, Mermaid architecture diagram, quick-start, screenshot checklist, limitations, roadmap, and license notices.
+- Documentation suite: `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `docs/RELEASE_NOTES_v1.0.0_DRAFT.md`, `CONTRIBUTING.md`, and `SECURITY.md`.
+- Beginner setup & launcher scripts: `setup.bat`, `start.bat`, `setup.sh`, `start.sh` (localhost binding, port checks, space-safe paths, optional Tesseract/LibreOffice detection).
+- GitHub templates (`.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, `PULL_REQUEST_TEMPLATE.md`) and free public GitHub Actions CI workflows (`backend-ci.yml`, `frontend-ci.yml`, minimal `contents: read` permissions).
+- Updated `.env.example` with `DOCMORPH_ALLOWED_HOSTS` and `VITE_GITHUB_URL=https://github.com/krish0145/DocMorph`.
+
+### Verified
+- `pytest`: `65/65` passed (`75.95s`). `ruff`: 0 errors. Frontend `tsc --noEmit && vite build`: passed (`5.43s`). `npm audit`: `0` vulnerabilities. `pip-audit`: `1` unpatched upstream (`CVE-2026-137940`, unused `PIL.ImageMath`). `README.md` links: `18/18` valid. Hygiene scan: clean.
+
 ## [0.5.1] - 2026-12-27 (Phase 5.1 — Final Security Closure)
 
 ### Security

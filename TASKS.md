@@ -133,9 +133,11 @@
 - [x] Verify full single-run **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`5.28s`), and live Host/CORS/proxy checks
 - [ ] **STOP and wait for user approval before Phase 6**
 
-## Phase 6 — Final Documentation & GitHub Prep (Pending Approval)
-- [ ] `README.md` with Mermaid architecture diagram
-- [ ] `docs/` (`ARCHITECTURE.md`, `API.md`, `SECURITY.md`, `TESTING.md`, `LIMITATIONS.md`, `CONTRIBUTING.md`)
-- [ ] `scripts/` (`setup.ps1`, `setup.sh`, `start.ps1`, `start.sh`)
-- [ ] `.github/workflows/ci.yml`
-- [ ] Final clean commit (do NOT push without user approval)
+## Phase 6 — Final Documentation & GitHub Prep
+- [x] Professional `README.md` (branding, tagline `Smart Document Toolkit`, 12 tools, measured benchmarks, Mermaid diagram, install/quick-start, screenshot checklist, limitations, roadmap, license)
+- [x] Developer & user docs: `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/RELEASE_NOTES_v1.0.0_DRAFT.md`
+- [x] Beginner setup/start scripts: `setup.bat`, `start.bat`, `setup.sh`, `start.sh` (Windows verified; Unix scripts noted as untested on Linux/macOS)
+- [x] GitHub templates (`.github/ISSUE_TEMPLATE/*`, `PULL_REQUEST_TEMPLATE.md`) and minimal-permission CI workflows (`backend-ci.yml`, `frontend-ci.yml`)
+- [x] Repository hygiene check (zero secrets/docs/venvs/paths), `README.md` link check (`18/18` valid), `.env.example` updated (`DOCMORPH_ALLOWED_HOSTS`, `VITE_GITHUB_URL`)
+- [x] Full verification: **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`5.43s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream non-reachable `CVE-2026-137940`)
+- [ ] **Owner approval:** Capture screenshots, push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release

@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a reproducible bug in DocMorph (use synthetic documents only)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** attach private or personal documents. Use synthetic examples only.
+        For security vulnerabilities, follow `SECURITY.md` instead of opening a public issue.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Affected Tool / Area
+      options:
+        - Smart Replace
+        - Extract Text
+        - OCR Scanner
+        - Remove Pages
+        - Merge Documents
+        - Split Documents
+        - Convert Files
+        - Compress Documents
+        - Organize Documents
+        - Extract Images
+        - Add Watermark
+        - Live Document Preview
+        - Setup / Installation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and any error code shown.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Upload synthetic file (format, pages, size) ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS: Windows 11 / Ubuntu / macOS
+        - Python version:
+        - Node.js version:
+        - Tesseract / LibreOffice installed?:
