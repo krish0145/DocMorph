@@ -42,7 +42,7 @@ export const TOOLS: ToolDefinition[] = [
     detailedDescription:
       'Flagship document-wide text replacement engine using true PDF content removal (not white rectangles) and run-preserving DOCX updates, with multi-rule conflict protection, overflow checks, and match exclusion.',
     category: 'transformation',
-    formats: ['PDF', 'DOCX', 'DOC'],
+    formats: ['PDF', 'DOCX', 'DOC', 'IMG'],
     phase: 2,
     iconName: 'Replace',
     highlights: [

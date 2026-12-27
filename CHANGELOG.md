@@ -5,6 +5,14 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-rc.3] - 2026-12-27 (Phase 3D.1 — Smart Replace Unified Workspace)
+
+### Added
+- Redesigned **Smart Replace** into a single-upload unified workspace (`smart_replace_workspace.py`, redesigned `SmartReplacePage.tsx`) combining Text Replace, Smart Dates, Page Numbers, and Document/Image OCR Edit with persistent tabs, Undo/Redo, Reset Changes, Analyze All, unified Review, Apply All, and one Final Download.
+- Document-level raster image discovery across **PDF, DOCX, DOC, and standalone images** with shared-image occurrence tracking (never silently overwriting every occurrence).
+- Automated sensitivity heuristics blocking OCR image edits on likely identity documents, academic credentials, or official government records (beyond checkbox acknowledgment).
+- Conflict & overlap detection, deterministic 3-stage pipeline, atomic failure handling, and zero-change byte-for-byte original preservation (`37/37` tests passing).
+
 ## [0.3.0-rc.2] - 2026-12-27 (Phase 3D — OCR DOCX Fix & Smart Replace Enhancements)
 
 ### Fixed

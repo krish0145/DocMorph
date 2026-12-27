@@ -72,6 +72,15 @@
 - [x] Verify `ruff` (0 errors), full **`pytest` (`34/34` passed)**, frontend `tsc` + `build` (`8.19s`), and commit Phase 3D
 - [ ] **STOP and wait for user approval before Phase 3E**
 
+### 3D.1 — Smart Replace Unified Workspace
+- [x] Single-upload shared session across Text Replace, Smart Dates, Page Numbers, and Image OCR Edit
+- [x] Unified pending-changes bar with Undo/Redo, Reset Changes, Analyze All, Review All, Apply All, and single Download Final Document
+- [x] Centralized `smart_replace_workspace.py` orchestrator (deterministic order, conflict detection, atomic failure handling, zero-change SHA-256 original copy)
+- [x] Document-level image discovery for PDF, DOCX, DOC, and standalone images + shared-image protection
+- [x] Automated sensitivity heuristics blocking OCR edits on likely identity, academic credential, or government records
+- [x] Verify `ruff` (0 errors), full **`pytest` (`37/37` passed)**, frontend `tsc` + `build` (`8.09s`), and commit Phase 3D.1
+- [ ] **STOP and wait for user manual testing before Phase 3E**
+
 ### 3E (Pending Approval)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix
 

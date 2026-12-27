@@ -3,12 +3,11 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 3D — OCR DOCX Fix & Smart Replace Enhancements (**Complete & Verified — 34/34 pytest green**; paused awaiting user approval for Phase 3E)
+- **Phase:** Phase 3D.1 — Smart Replace Unified Workspace (**Complete & Verified — 37/37 pytest green**; paused for manual testing before Phase 3E)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 3D milestone commit (see `git log -1`)
-- **Dependencies ready:** LibreOffice `26.8.4.1`, Tesseract `5.4.0.20240606` (`eng`, `guj`, `hin`, `osd`, `pdf.ttf`, `configs`, `tessconfigs`), `pdf2docx 0.5.13`, `opencv-python-headless 5.1.0.95`. Ghostscript excluded.
-- **Smart Replace modes (4):** Text Replace, Smart Dates, Page Numbers (PDF margin-band + Word native fields), Authorized Image OCR Edit.
+- **Last verified commit:** Phase 3D.1 milestone commit (see `git log -1`)
+- **Smart Replace workspace:** Single upload for PDF/DOCX/DOC/images combining Text + Dates + Page Numbers + Document Image OCR Edit (with shared-image safety & automated sensitivity blocks).
 
 ## Quick Resume Instructions for Any Future Agent
 1. Read `AGENTS.md`, `PROJECT_STATUS.md`, and `TASKS.md` (do not re-audit the whole repo blindly).

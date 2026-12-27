@@ -33,6 +33,13 @@ from app.services.smart_replace import (
     analyze_document_matches,
     smart_replace_task,
 )
+from app.services.smart_replace_workspace import (
+    analyze_unified_workspace,
+    apply_unified_workspace_task,
+    detect_ocr_for_document_image,
+    discover_document_images,
+    read_discovered_image_bytes,
+)
 from app.services.text_extractor import ExportFormat, ExtractMode, extract_text_task
 from app.services.watermark_service import (
     PageTarget,
@@ -679,6 +686,119 @@ async def image_ocr_edit(payload: ImageOcrEditRequest, request: Request) -> dict
             doc,
             edits=edits_list,
             acknowledged_authorized_use=payload.acknowledged_authorized_use,
+            output_filename=payload.output_filename,
+        ),
+    )
+    return job.to_public_dict()
+
+
+class WorkspaceAnalyzeRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    text_rules: list[dict] = Field(default_factory=list)
+    date_rules: list[dict] = Field(default_factory=list)
+    page_numbers: dict | None = None
+    image_edits: list[dict] = Field(default_factory=list)
+    page_range: str | None = None
+
+
+class WorkspaceApplyRequest(WorkspaceAnalyzeRequest):
+    excluded_match_ids: list[str] = Field(default_factory=list)
+    acknowledged_authorized_use: bool = False
+    output_filename: str | None = Field(default=None, max_length=150)
+
+
+class WorkspaceImageOcrDetectRequest(BaseModel):
+    document_id: str = Field(min_length=1)
+    image_key: str = Field(min_length=1)
+    language: str = Field(default="eng", max_length=40)
+
+
+@router.get(
+    "/smart-replace/workspace/{document_id}/images",
+    summary="Discover eligible embedded images inside PDF, DOCX, DOC, or image",
+)
+async def workspace_discover_images(document_id: str, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(document_id, session_id)
+    return discover_document_images(doc, request.app.state.settings)
+
+
+@router.get(
+    "/smart-replace/workspace/{document_id}/images/{image_key}",
+    summary="Stream raw bytes of a discovered document image for preview",
+)
+async def workspace_stream_image(document_id: str, image_key: str, request: Request):
+    from fastapi.responses import Response
+
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(document_id, session_id)
+    raw, media_type = read_discovered_image_bytes(doc, image_key, request.app.state.settings)
+    return Response(content=raw, media_type=media_type)
+
+
+@router.post(
+    "/smart-replace/workspace/image-ocr/detect",
+    summary="Run OCR + sensitivity check on a discovered document image",
+)
+async def workspace_detect_image_ocr(
+    payload: WorkspaceImageOcrDetectRequest, request: Request
+) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    return detect_ocr_for_document_image(
+        doc,
+        payload.image_key,
+        request.app.state.settings,
+        language=payload.language,
+    )
+
+
+@router.post(
+    "/smart-replace/workspace/analyze",
+    summary="Analyze all pending unified Smart Replace operations and conflicts",
+)
+async def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    return analyze_unified_workspace(
+        doc,
+        request.app.state.settings,
+        text_rules=payload.text_rules,
+        date_rules=payload.date_rules,
+        page_numbers=payload.page_numbers,
+        image_edits=payload.image_edits,
+        page_range=payload.page_range,
+    )
+
+
+@router.post(
+    "/smart-replace/workspace/apply",
+    summary="Apply all pending unified Smart Replace operations in one job",
+)
+async def workspace_apply(payload: WorkspaceApplyRequest, request: Request) -> dict:
+    session_id = get_session_id(request)
+    doc = request.app.state.document_store.get(payload.document_id, session_id)
+    job_manager = request.app.state.job_manager
+    job = job_manager.create_job(
+        session_owner=doc.session_owner,
+        operation="smart-replace-workspace",
+        source_filename=doc.filename,
+        source_size_bytes=doc.size_bytes,
+        total_pages=doc.page_count or 1,
+    )
+    job_manager.submit_job(
+        job,
+        lambda rec: apply_unified_workspace_task(
+            rec,
+            doc,
+            request.app.state.settings,
+            text_rules=payload.text_rules,
+            date_rules=payload.date_rules,
+            excluded_match_ids=payload.excluded_match_ids,
+            page_numbers=payload.page_numbers,
+            image_edits=payload.image_edits,
+            acknowledged_authorized_use=payload.acknowledged_authorized_use,
+            page_range=payload.page_range,
             output_filename=payload.output_filename,
         ),
     )

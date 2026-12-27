@@ -63,14 +63,52 @@ class ToolFormatRule:
 # Declarative tool-by-tool compatibility rules (verified status tracked in capabilities API)
 TOOL_FORMAT_RULES: dict[str, tuple[ToolFormatRule, ...]] = {
     "smart-replace": (
-        ToolFormatRule(".pdf", "native", (".pdf",), note="True content-stream redaction."),
-        ToolFormatRule(".docx", "native", (".docx",), note="OOXML run-preserving replacement."),
+        ToolFormatRule(
+            ".pdf",
+            "native",
+            (".pdf",),
+            note="Unified workspace: true redaction, dates, page numbers & image OCR.",
+        ),
+        ToolFormatRule(
+            ".docx",
+            "native",
+            (".docx",),
+            note="Unified workspace: OOXML XML, dates, native PAGE fields & embedded image OCR.",
+        ),
         ToolFormatRule(
             ".doc",
             "converted",
-            (".docx", ".pdf"),
+            (".docx",),
             requires=("libreoffice",),
-            note="Converted via LibreOffice before replacement.",
+            note="Converted via LibreOffice to native editable .DOCX before editing.",
+        ),
+        ToolFormatRule(
+            ".png",
+            "native",
+            (".png",),
+            requires=("tesseract",),
+            note="Authorized OCR-assisted image text editing only.",
+        ),
+        ToolFormatRule(
+            ".jpg",
+            "native",
+            (".png",),
+            requires=("tesseract",),
+            note="Authorized OCR-assisted image text editing only.",
+        ),
+        ToolFormatRule(
+            ".jpeg",
+            "native",
+            (".png",),
+            requires=("tesseract",),
+            note="Authorized OCR-assisted image text editing only.",
+        ),
+        ToolFormatRule(
+            ".webp",
+            "native",
+            (".png",),
+            requires=("tesseract",),
+            note="Authorized OCR-assisted image text editing only.",
         ),
     ),
     "extract-text": (
