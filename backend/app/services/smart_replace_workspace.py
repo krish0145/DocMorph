@@ -285,6 +285,99 @@ def read_discovered_image_bytes(
     raise NotFoundError("Image key not found.", code="IMAGE_NOT_FOUND")
 
 
+def _group_ocr_words_into_regions(
+    data: dict[str, Any], image_key: str
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Group Tesseract word entries into readable line/phrase regions with union bounding boxes.
+
+    Splits a line when consecutive words have a wide horizontal gap so unrelated
+    toolbar/menu labels or separate table columns do not merge into one region.
+    """
+    lines: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
+    full_words: list[str] = []
+
+    total = len(data.get("text", []))
+    for i in range(total):
+        text = (data["text"][i] or "").strip()
+        if not text:
+            continue
+        full_words.append(text)
+        try:
+            conf = float(data["conf"][i])
+        except (ValueError, TypeError):
+            conf = -1.0
+        if conf < 0:
+            continue
+        x = int(data["left"][i])
+        y = int(data["top"][i])
+        w = int(data["width"][i])
+        h = int(data["height"][i])
+        if w <= 2 or h <= 2:
+            continue
+        key = (
+            int(data.get("block_num", [0] * total)[i]),
+            int(data.get("par_num", [0] * total)[i]),
+            int(data.get("line_num", [0] * total)[i]),
+        )
+        lines.setdefault(key, []).append(
+            {"text": text, "x": x, "y": y, "w": w, "h": h, "confidence": conf}
+        )
+
+    regions: list[dict[str, Any]] = []
+    region_idx = 0
+
+    def _emit_cluster(cluster: list[dict[str, Any]]) -> None:
+        nonlocal region_idx
+        min_x = min(w["x"] for w in cluster)
+        min_y = min(w["y"] for w in cluster)
+        max_x2 = max(w["x"] + w["w"] for w in cluster)
+        max_y2 = max(w["y"] + w["h"] for w in cluster)
+        avg_conf = sum(w["confidence"] for w in cluster) / len(cluster)
+        phrase = " ".join(w["text"] for w in cluster)
+        regions.append(
+            {
+                "region_id": f"{image_key}_r{region_idx}",
+                "text": phrase,
+                "x": min_x,
+                "y": min_y,
+                "w": max_x2 - min_x,
+                "h": max_y2 - min_y,
+                "confidence": round(avg_conf, 1),
+                "low_confidence": avg_conf < 75.0,
+                "word_count": len(cluster),
+                "words": [
+                    {
+                        "text": w["text"],
+                        "x": w["x"],
+                        "y": w["y"],
+                        "w": w["w"],
+                        "h": w["h"],
+                        "confidence": round(w["confidence"], 1),
+                    }
+                    for w in cluster
+                ],
+            }
+        )
+        region_idx += 1
+
+    for _line_key, items in lines.items():
+        items.sort(key=lambda w: w["x"])
+        avg_h = sum(w["h"] for w in items) / len(items)
+        gap_threshold = max(28.0, avg_h * 2.2)
+        cluster: list[dict[str, Any]] = [items[0]]
+        for word in items[1:]:
+            prev = cluster[-1]
+            gap = word["x"] - (prev["x"] + prev["w"])
+            if gap > gap_threshold:
+                _emit_cluster(cluster)
+                cluster = [word]
+            else:
+                cluster.append(word)
+        _emit_cluster(cluster)
+
+    return regions, full_words
+
+
 def detect_ocr_for_document_image(
     document: DocumentRecord,
     image_key: str,
@@ -308,39 +401,7 @@ def detect_ocr_for_document_image(
             im, lang=lang_arg, config=tess_cfg, output_type=pytesseract.Output.DICT
         )
 
-    regions: list[dict[str, Any]] = []
-    full_words: list[str] = []
-    for i in range(len(data.get("text", []))):
-        text = (data["text"][i] or "").strip()
-        if not text:
-            continue
-        full_words.append(text)
-        try:
-            conf = float(data["conf"][i])
-        except (ValueError, TypeError):
-            conf = -1.0
-        if conf < 0:
-            continue
-        x, y, w, h = (
-            int(data["left"][i]),
-            int(data["top"][i]),
-            int(data["width"][i]),
-            int(data["height"][i]),
-        )
-        if w <= 2 or h <= 2:
-            continue
-        regions.append(
-            {
-                "region_id": f"{image_key}_r{i}",
-                "text": text,
-                "x": x,
-                "y": y,
-                "w": w,
-                "h": h,
-                "confidence": round(conf, 1),
-                "low_confidence": conf < 75.0,
-            }
-        )
+    regions, full_words = _group_ocr_words_into_regions(data, image_key)
 
     sensitivity = assess_sensitivity(" ".join(full_words))
     warnings = [
@@ -360,6 +421,7 @@ def detect_ocr_for_document_image(
         "image_width": width,
         "image_height": height,
         "regions_count": len(regions),
+        "raw_word_count": len(full_words),
         "regions": regions,
         "sensitivity": sensitivity,
         "warnings": warnings,

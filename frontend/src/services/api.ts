@@ -446,6 +446,7 @@ export function detectWorkspaceImageOcr(payload: {
   image_width: number;
   image_height: number;
   regions_count: number;
+  raw_word_count?: number;
   sensitivity: { risk_level: string; flagged_categories: string[]; image_edit_blocked: boolean };
   warnings: string[];
   regions: Array<{
@@ -457,6 +458,7 @@ export function detectWorkspaceImageOcr(payload: {
     h: number;
     confidence: number;
     low_confidence: boolean;
+    word_count?: number;
   }>;
 }> {
   return fetchJson('/api/v1/smart-replace/workspace/image-ocr/detect', {

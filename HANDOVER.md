@@ -3,11 +3,11 @@
 _Last updated: 2026-12-27_
 
 ## Current State
-- **Phase:** Phase 3D.1 — Smart Replace Unified Workspace (**Complete & Verified — 37/37 pytest green**; paused for manual testing before Phase 3E)
+- **Phase:** Phase 3D.2 — Minor Smart Replace UX Refinements (**Complete & Verified — 42/42 pytest green**; paused for user approval before Phase 3E)
 - **Branch:** `main` (local only; no GitHub remote configured yet)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 3D.1 milestone commit (see `git log -1`)
-- **Smart Replace workspace:** Single upload for PDF/DOCX/DOC/images combining Text + Dates + Page Numbers + Document Image OCR Edit (with shared-image safety & automated sensitivity blocks).
+- **Last verified commit:** Phase 3D.2 milestone commit (see `git log -1`)
+- **Smart Replace workspace:** Single upload for PDF/DOCX/DOC/images combining Text + Dates (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker) + Page Numbers + Focused Image OCR Edit (grouped readable text regions, rule/search filtering, `Show All Detected Text` toggle, shared-image safety & automated sensitivity blocks).
 
 ## Quick Resume Instructions for Any Future Agent
 1. Read `AGENTS.md`, `PROJECT_STATUS.md`, and `TASKS.md` (do not re-audit the whole repo blindly).

@@ -103,15 +103,31 @@ def _classify_date_match(pattern_key: str, m: re.Match[str]) -> tuple[str, bool,
     return raw, ambiguous, iso
 
 
-def format_date_like(template_raw: str, new_iso: str) -> str:
-    """Format YYYY-MM-DD `new_iso` matching the visual pattern of `template_raw`."""
+def parse_replacement_date(value: str) -> dt.date:
+    """Parse YYYY-MM-DD or DD/MM/YYYY strictly, validating real calendar dates and leap years."""
+    cleaned = value.strip()
+    dmy_match = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", cleaned)
+    if dmy_match:
+        d, m, y = int(dmy_match.group(1)), int(dmy_match.group(2)), int(dmy_match.group(3))
+        try:
+            return dt.date(y, m, d)
+        except ValueError as exc:
+            raise ValidationError(
+                f"Invalid calendar date '{cleaned}'. Check day, month, and leap year.",
+                code="INVALID_DATE",
+            ) from exc
     try:
-        parsed = dt.date.fromisoformat(new_iso.strip())
+        return dt.date.fromisoformat(cleaned)
     except ValueError as exc:
         raise ValidationError(
-            f"Invalid replacement date '{new_iso}'. Use YYYY-MM-DD format.",
+            f"Invalid replacement date '{value}'. Use DD/MM/YYYY or YYYY-MM-DD format.",
             code="INVALID_DATE",
         ) from exc
+
+
+def format_date_like(template_raw: str, new_date: str) -> str:
+    """Format DD/MM/YYYY or YYYY-MM-DD `new_date` matching the visual pattern of `template_raw`."""
+    parsed = parse_replacement_date(new_date)
 
     for key, pat in _DATE_PATTERNS:
         m = pat.fullmatch(template_raw.strip())

@@ -5,6 +5,15 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-rc.4] - 2026-12-27 (Phase 3D.2 — Smart Replace UX Refinements)
+
+### Improved
+- **Smart Dates inputs (`DateInput.tsx`, `SmartReplacePage.tsx`, `smart_date_replace.py`):** Unified both Existing Date and Replacement Date fields with visible `DD/MM/YYYY` placeholders, normal vertical text caret (`cursor: text`), automatic `/` separator insertion while typing, optional calendar picker button, and real calendar/leap-year validation (e.g., `29/02/2024` valid, `29/02/2025` rejected) while preserving ambiguity confirmation, textual date detection, and original format preservation.
+- **Focused Image OCR Review (`smart_replace_workspace.py`, `SmartReplacePage.tsx`):** Grouped OCR words into readable phrase/line regions (with wide-gap splitting so toolbar menus stay separated), enabled focused review mode by default showing only regions matching active authorized Text Replace rules or the new OCR search box, added a **Show All Detected Text** toggle with region counts and confidence scores, prefilled replacement text using matching rules, and highlighted matching/selected regions prominently in the bounding-box SVG preview while preserving all sensitivity blocks and shared-image safeguards.
+
+### Added
+- Added synthetic regression tests in `backend/tests/test_phase3d2_refinements.py` (`42/42` backend tests passing, `ruff`: 0 errors, frontend `tsc` + `vite build`: `6.85s`).
+
 ## [0.3.0-rc.3] - 2026-12-27 (Phase 3D.1 — Smart Replace Unified Workspace)
 
 ### Added

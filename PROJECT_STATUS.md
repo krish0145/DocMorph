@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (Phase 3D.1 completed & verified — 37/37 tests green)_
+_Last updated: 2026-12-27 (Phase 3D.2 completed & verified — 42/42 tests green)_
 
 ## Current Phase
-- **Phase 3D.1 — Smart Replace Unified Workspace** (Completed & Verified — stopped for manual testing before Phase 3E)
-- **Next milestone:** Wait for user manual testing approval to begin **Phase 3E** (final integration, regression polish, UI consistency & verified compatibility matrix).
+- **Phase 3D.2 — Smart Replace UX Refinements** (Completed & Verified — stopped for user approval before Phase 3E)
+- **Next milestone:** Wait for user approval to begin **Phase 3E** (final integration, regression polish, UI consistency & verified compatibility matrix).
 
 ## Feature Status Matrix (12 / 12 Live!)
 | # | Feature | Formats Verified | Engine | Status |

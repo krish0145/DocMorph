@@ -79,7 +79,13 @@
 - [x] Document-level image discovery for PDF, DOCX, DOC, and standalone images + shared-image protection
 - [x] Automated sensitivity heuristics blocking OCR edits on likely identity, academic credential, or government records
 - [x] Verify `ruff` (0 errors), full **`pytest` (`37/37` passed)**, frontend `tsc` + `build` (`8.09s`), and commit Phase 3D.1
-- [ ] **STOP and wait for user manual testing before Phase 3E**
+- [x] Wait for user manual testing before Phase 3D.2
+
+### 3D.2 — Minor Smart Replace UX Refinements
+- [x] Smart Dates: consistent `DD/MM/YYYY` editable text inputs (`DateInput.tsx`) with `cursor: text`, auto-inserted `/` separators, optional calendar picker, and real calendar/leap-year validation (frontend + backend `parse_replacement_date`)
+- [x] Image OCR Edit: default focused review mode hiding unrelated menu/toolbar text, line/phrase OCR region grouping with wide-gap splitting, search field, `Show All Detected Text` toggle, matching region counts, rule-match suggestion prefill, and highlighted SVG bounding boxes
+- [x] Verify `ruff` (0 errors), full **`pytest` (`42/42` passed)**, frontend `tsc` + `build` (`6.85s`), live proxy probe, and commit Phase 3D.2
+- [ ] **STOP and wait for user approval before Phase 3E**
 
 ### 3E (Pending Approval)
 - [ ] **3E:** Integration, full regression testing, UI consistency, verified 12-tool compatibility matrix

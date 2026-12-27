@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  X,
 } from 'lucide-react';
 import { TOOLS } from '../../data/tools';
 import { ToolPageShell } from '../../components/layout/ToolPageShell';
@@ -21,6 +22,12 @@ import { UploadZone } from '../../components/upload/UploadZone';
 import { ProcessingPanel } from '../../components/processing/ProcessingPanel';
 import { ResultsPanel } from '../../components/results/ResultsPanel';
 import { LivePreview } from '../../components/preview/LivePreview';
+import {
+  DateInput,
+  dmyToIso,
+  isValidDmyDate,
+  validateDmyDate,
+} from '../../components/smart-replace/DateInput';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
 import { useJobMonitor } from '../../hooks/useJobMonitor';
 import { useToast } from '../../components/common/Toast';
@@ -121,7 +128,43 @@ type DetectedRegion = {
   h: number;
   confidence: number;
   low_confidence: boolean;
+  word_count?: number;
 };
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function findMatchingTextRule(
+  regionText: string,
+  rules: ReplaceRuleInput[],
+): ReplaceRuleInput | null {
+  for (const rule of rules) {
+    const find = rule.find_text.trim();
+    if (!find) continue;
+    if (rule.whole_word) {
+      const flags = rule.case_sensitive ? '' : 'i';
+      if (new RegExp(`\\b${escapeRegExp(find)}\\b`, flags).test(regionText)) {
+        return rule;
+      }
+    } else if (rule.case_sensitive) {
+      if (regionText.includes(find)) return rule;
+    } else if (regionText.toLowerCase().includes(find.toLowerCase())) {
+      return rule;
+    }
+  }
+  return null;
+}
+
+function applyRulePreviewText(regionText: string, rule: ReplaceRuleInput): string {
+  const find = rule.find_text.trim();
+  if (!find) return regionText;
+  const flags = rule.case_sensitive ? 'g' : 'gi';
+  const pattern = rule.whole_word
+    ? new RegExp(`\\b${escapeRegExp(find)}\\b`, flags)
+    : new RegExp(escapeRegExp(find), flags);
+  return regionText.replace(pattern, rule.replace_text);
+}
 
 export default function SmartReplacePage() {
   const status = useBackendStatus();
@@ -151,10 +194,13 @@ export default function SmartReplacePage() {
   const [ocrResult, setOcrResult] = useState<{
     image_width: number;
     image_height: number;
+    raw_word_count?: number;
     regions: DetectedRegion[];
     sensitivity: { risk_level: string; flagged_categories: string[]; image_edit_blocked: boolean };
     warnings: string[];
   } | null>(null);
+  const [ocrSearch, setOcrSearch] = useState('');
+  const [showAllOcr, setShowAllOcr] = useState(false);
 
   // Job & preview
   const [jobId, setJobId] = useState<string | null>(null);
@@ -202,6 +248,8 @@ export default function SmartReplacePage() {
     setFuture([]);
     setPending(initialPending());
     setOcrResult(null);
+    setOcrSearch('');
+    setShowAllOcr(false);
     setAuthAck(false);
     invalidateOutput();
   };
@@ -216,6 +264,8 @@ export default function SmartReplacePage() {
     setImgWarnings([]);
     setSelectedImgKey(null);
     setOcrResult(null);
+    setOcrSearch('');
+    setShowAllOcr(false);
     setAuthAck(false);
     invalidateOutput();
   };
@@ -230,6 +280,8 @@ export default function SmartReplacePage() {
     setImgWarnings([]);
     setSelectedImgKey(null);
     setOcrResult(null);
+    setOcrSearch('');
+    setShowAllOcr(false);
     setAuthAck(false);
     invalidateOutput();
 
@@ -251,9 +303,30 @@ export default function SmartReplacePage() {
     [pending.textRules],
   );
   const activeDateRules = useMemo(
-    () => pending.dateRules.filter((d) => d.old_date && d.new_date && (!d.ambiguous || d.confirmed)),
+    () =>
+      pending.dateRules.filter(
+        (d) =>
+          d.old_date.trim().length > 0 &&
+          isValidDmyDate(d.new_date) &&
+          (!d.ambiguous || d.confirmed),
+      ),
     [pending.dateRules],
   );
+  const invalidDateRuleExists = useMemo(
+    () =>
+      pending.dateRules.some((d) => {
+        const newInvalid = d.new_date.trim().length > 0 && validateDmyDate(d.new_date) !== null;
+        const oldNumeric = /^\d{2}\/\d{2}\/\d{4}$/.test(d.old_date.trim());
+        const oldInvalid = oldNumeric && validateDmyDate(d.old_date) !== null;
+        return newInvalid || oldInvalid;
+      }),
+    [pending.dateRules],
+  );
+  const serializeDateRules = (rules: DateRule[]) =>
+    rules.map((d) => ({
+      ...d,
+      new_date: dmyToIso(d.new_date) ?? d.new_date,
+    }));
   const activeImageEditsList = useMemo(
     () => Object.values(pending.imageEdits).filter((e) => e.edits.length > 0),
     [pending.imageEdits],
@@ -264,10 +337,60 @@ export default function SmartReplacePage() {
     (pending.pageNumbers.enabled ? 1 : 0) +
     activeImageEditsList.reduce((acc, item) => acc + item.edits.length, 0);
 
+  const ocrRegionsMeta = useMemo(() => {
+    if (!ocrResult) {
+      return {
+        items: [] as Array<{
+          region: DetectedRegion;
+          matchedRule: ReplaceRuleInput | null;
+          searchMatch: boolean;
+          isMatched: boolean;
+          isSelected: boolean;
+        }>,
+        matchedCount: 0,
+        visibleItems: [] as Array<{
+          region: DetectedRegion;
+          matchedRule: ReplaceRuleInput | null;
+          searchMatch: boolean;
+          isMatched: boolean;
+          isSelected: boolean;
+        }>,
+        hasFilter: false,
+      };
+    }
+    const q = ocrSearch.trim().toLowerCase();
+    const hasFilter = activeTextRules.length > 0 || q.length > 0;
+    const currentEdits = selectedImgKey ? (pending.imageEdits[selectedImgKey]?.edits ?? []) : [];
+    const items = ocrResult.regions.map((region) => {
+      const matchedRule = findMatchingTextRule(region.text, activeTextRules);
+      const searchMatch = q.length > 0 && region.text.toLowerCase().includes(q);
+      const isSelected = currentEdits.some(
+        (e) => e.x === region.x && e.y === region.y && e.w === region.w && e.h === region.h,
+      );
+      return {
+        region,
+        matchedRule,
+        searchMatch,
+        isMatched: Boolean(matchedRule) || searchMatch,
+        isSelected,
+      };
+    });
+    const matchedCount = items.filter((item) => item.isMatched).length;
+    const visibleItems = showAllOcr
+      ? [...items].sort((a, b) => Number(b.isMatched || b.isSelected) - Number(a.isMatched || a.isSelected))
+      : items.filter((item) => item.isMatched || item.isSelected);
+    return { items, matchedCount, visibleItems, hasFilter };
+  }, [ocrResult, ocrSearch, activeTextRules, selectedImgKey, pending.imageEdits, showAllOcr]);
+
   const isImageDoc = doc ? IMAGE_EXTS.has(doc.extension) : false;
 
   const handleAnalyzeAll = async () => {
     if (!doc) return;
+    if (invalidDateRuleExists) {
+      setError('Fix invalid calendar date(s) in Smart Dates (use valid DD/MM/YYYY).');
+      setActiveTab('dates');
+      return;
+    }
     setError(null);
     setAnalyzing(true);
     setJobId(null);
@@ -276,7 +399,7 @@ export default function SmartReplacePage() {
       const res = await analyzeSmartReplaceWorkspace({
         document_id: doc.document_id,
         text_rules: activeTextRules as unknown as Array<Record<string, unknown>>,
-        date_rules: activeDateRules as unknown as Array<Record<string, unknown>>,
+        date_rules: serializeDateRules(activeDateRules) as unknown as Array<Record<string, unknown>>,
         page_numbers: pending.pageNumbers.enabled
           ? (pending.pageNumbers as unknown as Record<string, unknown>)
           : null,
@@ -303,6 +426,11 @@ export default function SmartReplacePage() {
       setError('Configure at least one change before applying.');
       return;
     }
+    if (invalidDateRuleExists) {
+      setError('Fix invalid calendar date(s) in Smart Dates (use valid DD/MM/YYYY).');
+      setActiveTab('dates');
+      return;
+    }
     if (activeImageEditsList.length > 0 && !authAck) {
       setError('Confirm authorized-use acknowledgment in Image OCR Edit before applying.');
       setActiveTab('image-ocr');
@@ -314,7 +442,7 @@ export default function SmartReplacePage() {
       const created = await applySmartReplaceWorkspace({
         document_id: doc.document_id,
         text_rules: activeTextRules as unknown as Array<Record<string, unknown>>,
-        date_rules: activeDateRules as unknown as Array<Record<string, unknown>>,
+        date_rules: serializeDateRules(activeDateRules) as unknown as Array<Record<string, unknown>>,
         excluded_match_ids: Array.from(excludedIds),
         page_numbers: pending.pageNumbers.enabled
           ? (pending.pageNumbers as unknown as Record<string, unknown>)
@@ -343,6 +471,7 @@ export default function SmartReplacePage() {
       setOcrResult({
         image_width: res.image_width,
         image_height: res.image_height,
+        raw_word_count: res.raw_word_count,
         regions: res.regions,
         sensitivity: res.sensitivity,
         warnings: res.warnings,
@@ -354,7 +483,12 @@ export default function SmartReplacePage() {
     }
   };
 
-  const toggleRegionEdit = (imgKey: string, r: DetectedRegion, checked: boolean) => {
+  const toggleRegionEdit = (
+    imgKey: string,
+    r: DetectedRegion,
+    checked: boolean,
+    suggestedText?: string,
+  ) => {
     const meta = docImages.find((i) => i.image_key === imgKey);
     updatePending((prev) => {
       const current = prev.imageEdits[imgKey] ?? {
@@ -367,7 +501,13 @@ export default function SmartReplacePage() {
         (e) => !(e.x === r.x && e.y === r.y && e.w === r.w && e.h === r.h),
       );
       if (checked) {
-        filtered.push({ x: r.x, y: r.y, w: r.w, h: r.h, replacement_text: r.text });
+        filtered.push({
+          x: r.x,
+          y: r.y,
+          w: r.w,
+          h: r.h,
+          replacement_text: suggestedText ?? r.text,
+        });
       }
       return { ...prev, imageEdits: { ...prev.imageEdits, [imgKey]: { ...current, edits: filtered } } };
     });
@@ -731,76 +871,87 @@ export default function SmartReplacePage() {
                   </div>
                 )}
 
-                {pending.dateRules.map((dr) => (
-                  <div
-                    key={dr.rule_id}
-                    className="grid gap-3 rounded-xl border border-dm-border bg-dm-secondary/50 p-3 md:grid-cols-[1fr_1fr_auto] md:items-end"
-                  >
-                    <div>
-                      <label className="mb-1 block text-xs text-dm-muted">Existing date text</label>
-                      <input
-                        type="text"
-                        value={dr.old_date}
-                        onChange={(e) =>
-                          updatePending((p) => ({
-                            ...p,
-                            dateRules: p.dateRules.map((x) =>
-                              x.rule_id === dr.rule_id ? { ...x, old_date: e.target.value } : x,
-                            ),
-                          }))
-                        }
-                        placeholder="e.g., 25/12/2026"
-                        className="w-full rounded-lg border border-dm-border bg-dm-bg px-3 py-2 text-sm text-dm-primary"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-dm-muted">New date (preserves format)</label>
-                      <input
-                        type="date"
-                        value={dr.new_date}
-                        onChange={(e) =>
-                          updatePending((p) => ({
-                            ...p,
-                            dateRules: p.dateRules.map((x) =>
-                              x.rule_id === dr.rule_id ? { ...x, new_date: e.target.value } : x,
-                            ),
-                          }))
-                        }
-                        className="w-full rounded-lg border border-dm-border bg-dm-bg px-3 py-2 text-sm text-dm-primary"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updatePending((p) => ({
-                          ...p,
-                          dateRules: p.dateRules.filter((x) => x.rule_id !== dr.rule_id),
-                        }))
-                      }
-                      className="h-9 rounded-lg border border-dm-border bg-dm-card px-3 text-dm-muted hover:text-dm-error"
+                {pending.dateRules.map((dr) => {
+                  const oldTrim = dr.old_date.trim();
+                  const oldErr =
+                    /^\d{2}\/\d{2}\/\d{4}$/.test(oldTrim) ? validateDmyDate(oldTrim) : null;
+                  const newErr = dr.new_date.trim() ? validateDmyDate(dr.new_date) : null;
+                  return (
+                    <div
+                      key={dr.rule_id}
+                      className="grid gap-3 rounded-xl border border-dm-border bg-dm-secondary/50 p-3 md:grid-cols-[1fr_1fr_auto] md:items-start"
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                    {dr.ambiguous && (
-                      <label className="inline-flex items-center gap-1.5 text-xs text-dm-warning md:col-span-3">
-                        <input
-                          type="checkbox"
-                          checked={dr.confirmed}
-                          onChange={(e) =>
+                      <div>
+                        <label className="mb-1 block text-xs text-dm-muted">Existing date</label>
+                        <DateInput
+                          value={dr.old_date}
+                          onChange={(val) =>
                             updatePending((p) => ({
                               ...p,
                               dateRules: p.dateRules.map((x) =>
-                                x.rule_id === dr.rule_id ? { ...x, confirmed: e.target.checked } : x,
+                                x.rule_id === dr.rule_id ? { ...x, old_date: val } : x,
                               ),
                             }))
                           }
-                          className="accent-dm-warning"
+                          placeholder="DD/MM/YYYY"
+                          ariaLabel="Existing date"
+                          allowTextual
+                          validationError={oldErr}
                         />
-                        Confirm ambiguous date format (DD/MM vs MM/DD)
-                      </label>
-                    )}
-                  </div>
-                ))}
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-dm-muted">
+                          Replacement date (preserves format)
+                        </label>
+                        <DateInput
+                          value={dr.new_date}
+                          onChange={(val) =>
+                            updatePending((p) => ({
+                              ...p,
+                              dateRules: p.dateRules.map((x) =>
+                                x.rule_id === dr.rule_id ? { ...x, new_date: val } : x,
+                              ),
+                            }))
+                          }
+                          placeholder="DD/MM/YYYY"
+                          ariaLabel="Replacement date"
+                          validationError={newErr}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePending((p) => ({
+                            ...p,
+                            dateRules: p.dateRules.filter((x) => x.rule_id !== dr.rule_id),
+                          }))
+                        }
+                        aria-label="Remove date rule"
+                        className="mt-5 h-9 rounded-lg border border-dm-border bg-dm-card px-3 text-dm-muted hover:text-dm-error"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                      {dr.ambiguous && (
+                        <label className="inline-flex items-center gap-1.5 text-xs text-dm-warning md:col-span-3">
+                          <input
+                            type="checkbox"
+                            checked={dr.confirmed}
+                            onChange={(e) =>
+                              updatePending((p) => ({
+                                ...p,
+                                dateRules: p.dateRules.map((x) =>
+                                  x.rule_id === dr.rule_id ? { ...x, confirmed: e.target.checked } : x,
+                                ),
+                              }))
+                            }
+                            className="accent-dm-warning"
+                          />
+                          Confirm ambiguous date format (DD/MM vs MM/DD)
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1031,75 +1182,219 @@ export default function SmartReplacePage() {
                           </div>
                         )}
 
+                        {ocrResult && (
+                          <div className="flex flex-col gap-2.5 rounded-xl border border-dm-border bg-dm-secondary/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="relative flex-1 sm:max-w-sm">
+                              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dm-muted" />
+                              <input
+                                type="text"
+                                value={ocrSearch}
+                                onChange={(e) => setOcrSearch(e.target.value)}
+                                placeholder="Search detected OCR text…"
+                                aria-label="Search detected OCR text"
+                                className="w-full rounded-lg border border-dm-border bg-dm-bg py-1.5 pl-8 pr-7 text-xs text-dm-primary placeholder:text-dm-muted/70 focus:border-dm-accent focus:outline-none"
+                              />
+                              {ocrSearch && (
+                                <button
+                                  type="button"
+                                  onClick={() => setOcrSearch('')}
+                                  aria-label="Clear OCR search"
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-dm-muted hover:text-dm-primary"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 text-xs">
+                              <span className="text-dm-muted">
+                                {showAllOcr ? (
+                                  <>
+                                    Showing all{' '}
+                                    <strong className="text-dm-primary">{ocrResult.regions.length}</strong>{' '}
+                                    region(s)
+                                    {ocrRegionsMeta.hasFilter && (
+                                      <> ({ocrRegionsMeta.matchedCount} matched)</>
+                                    )}
+                                  </>
+                                ) : (
+                                  <>
+                                    Showing{' '}
+                                    <strong className="text-dm-accent">
+                                      {ocrRegionsMeta.visibleItems.length}
+                                    </strong>{' '}
+                                    matching region(s) of {ocrResult.regions.length} detected
+                                  </>
+                                )}
+                              </span>
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-dm-primary">
+                                <input
+                                  type="checkbox"
+                                  checked={showAllOcr}
+                                  onChange={(e) => setShowAllOcr(e.target.checked)}
+                                  className="accent-dm-accent"
+                                />
+                                Show All Detected Text ({ocrResult.regions.length})
+                              </label>
+                            </div>
+                          </div>
+                        )}
+
                         <div className="grid gap-4 lg:grid-cols-2">
-                          <div className="relative overflow-hidden rounded-xl border border-dm-border bg-dm-bg p-2">
-                            <img
-                              src={getWorkspaceImageUrl(doc.document_id, selectedImgKey)}
-                              alt="Selected document image"
-                              className="block w-full rounded"
-                            />
-                            {ocrResult && (
-                              <svg
-                                viewBox={`0 0 ${ocrResult.image_width} ${ocrResult.image_height}`}
-                                className="pointer-events-none absolute inset-0 h-full w-full p-2"
-                              >
-                                {ocrResult.regions.map((r) => (
-                                  <rect
-                                    key={r.region_id}
-                                    x={r.x}
-                                    y={r.y}
-                                    width={r.w}
-                                    height={r.h}
-                                    fill="none"
-                                    stroke={r.low_confidence ? '#F59E0B' : '#22C55E'}
-                                    strokeWidth={Math.max(2, Math.round(ocrResult.image_width / 320))}
-                                  />
-                                ))}
-                              </svg>
-                            )}
+                          <div className="rounded-xl border border-dm-border bg-dm-bg p-2">
+                            <div className="relative overflow-hidden rounded">
+                              <img
+                                src={getWorkspaceImageUrl(doc.document_id, selectedImgKey)}
+                                alt="Selected document image"
+                                className="block w-full"
+                              />
+                              {ocrResult && (
+                                <svg
+                                  viewBox={`0 0 ${ocrResult.image_width} ${ocrResult.image_height}`}
+                                  className="pointer-events-none absolute inset-0 h-full w-full"
+                                >
+                                  {ocrRegionsMeta.items.map(
+                                    ({ region: r, isMatched, isSelected }) => {
+                                      if (!showAllOcr && !isMatched && !isSelected) return null;
+                                      const stroke = isSelected
+                                        ? '#22C55E'
+                                        : isMatched
+                                          ? '#6366F1'
+                                          : 'rgba(148, 163, 184, 0.45)';
+                                      const fill = isSelected
+                                        ? 'rgba(34, 197, 94, 0.16)'
+                                        : isMatched
+                                          ? 'rgba(99, 102, 241, 0.16)'
+                                          : 'none';
+                                      const baseStroke = Math.max(
+                                        2,
+                                        Math.round(ocrResult.image_width / 320),
+                                      );
+                                      return (
+                                        <rect
+                                          key={r.region_id}
+                                          x={r.x}
+                                          y={r.y}
+                                          width={r.w}
+                                          height={r.h}
+                                          fill={fill}
+                                          stroke={stroke}
+                                          strokeDasharray={
+                                            !isMatched && !isSelected ? '6 4' : undefined
+                                          }
+                                          strokeWidth={
+                                            isMatched || isSelected
+                                              ? Math.round(baseStroke * 1.4)
+                                              : Math.max(1, baseStroke - 1)
+                                          }
+                                        />
+                                      );
+                                    },
+                                  )}
+                                </svg>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="max-h-72 space-y-2 overflow-y-auto">
-                            {ocrResult?.regions.map((r) => {
-                              const currentEdits = pending.imageEdits[selectedImgKey]?.edits ?? [];
-                              const hit = currentEdits.find(
-                                (e) => e.x === r.x && e.y === r.y && e.w === r.w && e.h === r.h,
-                              );
-                              return (
-                                <div
-                                  key={r.region_id}
-                                  className="space-y-1 rounded-lg border border-dm-border bg-dm-secondary/50 p-2.5 text-xs"
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <label className="inline-flex items-center gap-1.5 text-dm-primary">
+                          <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                            {ocrResult && ocrRegionsMeta.visibleItems.length === 0 && (
+                              <div className="rounded-xl border border-dashed border-dm-border bg-dm-secondary/30 p-4 text-xs text-dm-muted">
+                                {ocrRegionsMeta.hasFilter ? (
+                                  <p>
+                                    No detected regions match your active Text Replace rules or
+                                    search term. Try a different search or enable{' '}
+                                    <strong className="text-dm-primary">
+                                      Show All Detected Text
+                                    </strong>
+                                    .
+                                  </p>
+                                ) : (
+                                  <p>
+                                    Focused review hides unrelated menu and toolbar text by default.
+                                    Add an authorized rule in{' '}
+                                    <strong className="text-dm-primary">Text Replace</strong>,
+                                    search above, or enable{' '}
+                                    <strong className="text-dm-primary">
+                                      Show All Detected Text
+                                    </strong>
+                                    .
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {ocrRegionsMeta.visibleItems.map(
+                              ({ region: r, matchedRule, searchMatch, isMatched }) => {
+                                const currentEdits =
+                                  pending.imageEdits[selectedImgKey]?.edits ?? [];
+                                const hit = currentEdits.find(
+                                  (e) => e.x === r.x && e.y === r.y && e.w === r.w && e.h === r.h,
+                                );
+                                const suggested = matchedRule
+                                  ? applyRulePreviewText(r.text, matchedRule)
+                                  : r.text;
+                                return (
+                                  <div
+                                    key={r.region_id}
+                                    className={`space-y-1.5 rounded-lg border p-2.5 text-xs ${
+                                      isMatched || hit
+                                        ? 'border-dm-accent/50 bg-dm-accent/10'
+                                        : 'border-dm-border bg-dm-secondary/50'
+                                    }`}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <label className="inline-flex items-start gap-1.5 text-dm-primary">
+                                        <input
+                                          type="checkbox"
+                                          disabled={ocrResult?.sensitivity.image_edit_blocked}
+                                          checked={Boolean(hit)}
+                                          onChange={(e) =>
+                                            toggleRegionEdit(
+                                              selectedImgKey,
+                                              r,
+                                              e.target.checked,
+                                              suggested,
+                                            )
+                                          }
+                                          className="mt-0.5 accent-dm-accent"
+                                        />
+                                        <span className="break-words">“{r.text}”</span>
+                                      </label>
+                                      <div className="flex shrink-0 items-center gap-1.5">
+                                        {matchedRule && (
+                                          <span className="rounded bg-dm-accent/20 px-1.5 py-0.5 text-[10px] font-medium text-dm-accent">
+                                            Rule
+                                          </span>
+                                        )}
+                                        {!matchedRule && searchMatch && (
+                                          <span className="rounded bg-dm-violet/20 px-1.5 py-0.5 text-[10px] font-medium text-dm-violet">
+                                            Search
+                                          </span>
+                                        )}
+                                        <span
+                                          className={`font-mono text-[10px] ${
+                                            r.low_confidence ? 'text-dm-warning' : 'text-dm-muted'
+                                          }`}
+                                        >
+                                          {r.confidence}%
+                                        </span>
+                                      </div>
+                                    </div>
+                                    {hit && (
                                       <input
-                                        type="checkbox"
-                                        disabled={ocrResult.sensitivity.image_edit_blocked}
-                                        checked={Boolean(hit)}
+                                        type="text"
+                                        value={hit.replacement_text}
                                         onChange={(e) =>
-                                          toggleRegionEdit(selectedImgKey, r, e.target.checked)
+                                          updateRegionText(selectedImgKey, r, e.target.value)
                                         }
-                                        className="accent-dm-accent"
+                                        placeholder="Replacement text (leave blank to redact)"
+                                        className="w-full rounded border border-dm-border bg-dm-bg px-2 py-1 text-xs text-dm-primary"
                                       />
-                                      “{r.text}”
-                                    </label>
-                                    <span className="font-mono text-[10px] text-dm-muted">
-                                      {r.confidence}%
-                                    </span>
+                                    )}
                                   </div>
-                                  {hit && (
-                                    <input
-                                      type="text"
-                                      value={hit.replacement_text}
-                                      onChange={(e) =>
-                                        updateRegionText(selectedImgKey, r, e.target.value)
-                                      }
-                                      className="w-full rounded border border-dm-border bg-dm-bg px-2 py-1 text-xs text-dm-primary"
-                                    />
-                                  )}
-                                </div>
-                              );
-                            })}
+                                );
+                              },
+                            )}
                           </div>
                         </div>
 
