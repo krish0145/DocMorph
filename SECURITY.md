@@ -3,7 +3,7 @@
 ## Supported Versions
 | Version | Supported |
 | :--- | :--- |
-| `1.0.0-draft` / `main` | Yes |
+| `1.0.0` / `main` | Yes |
 
 ## Reporting a Vulnerability
 Please **do not** open a public GitHub issue for security vulnerabilities.

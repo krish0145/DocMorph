@@ -6,9 +6,9 @@
 
 **Free, local-first, privacy-focused, open-source document processing — no accounts, no subscriptions, no paid APIs, no tracking.**
 
-![Version](https://img.shields.io/badge/version-1.0.0--draft-6366F1)
+![Version](https://img.shields.io/badge/version-1.0.0-6366F1)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-22C55E)
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18.3%20%2B%20TypeScript-61DAFB?logo=react&logoColor=111827)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
@@ -99,8 +99,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for detailed pipeline diagram
 ## Quick Start
 
 ### Prerequisites
-- **Python 3.11+** (tested on `3.12.10`)
-- **Node.js 18+** & npm (tested on `v24.14.0` / `npm 11.9.0`)
+- **Python 3.12+** (tested on `3.12.10`; required by installed `numpy 2.5.5`)
+- **Node.js 20+** (`20` or `22+` LTS; tested on `v24.14.0` / `npm 11.9.0`; required by React Router v7 & PDF.js)
 - **Optional (recommended for full functionality):**
   - **Tesseract OCR** (enables OCR Scanner, Extract Text Mode B, Searchable PDF; install `hin` & `guj` packs for Hindi/Gujarati)
   - **LibreOffice** (enables `.doc`/`.docx` preview, Word page-based tools, Office conversions, and Hindi/Gujarati `TXT/MD → PDF` Unicode shaping)

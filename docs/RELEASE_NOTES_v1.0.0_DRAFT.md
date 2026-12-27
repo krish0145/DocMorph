@@ -36,7 +36,7 @@ Measured via `scripts/benchmark_phase4.py` on Windows 11 (12 CPUs, no GPU, no Gh
 - Test suite: **`65/65` backend tests passing**, `ruff` clean, frontend typecheck & production build green.
 
 ## Requirements
-- Python `3.11+`, Node.js `18+`
+- Python `3.12+`, Node.js `20+` (`20` or `22+` LTS)
 - Optional (recommended): **Tesseract OCR** (`eng`, `hin`, `guj`) and **LibreOffice**
 
 ## Known Limitations & Disclosures

@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # General
     app_name: str = "DocMorph"
     app_tagline: str = "Transform. Simplify. Empower."
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     env: str = "development"
     host: str = "127.0.0.1"
     port: int = 8000

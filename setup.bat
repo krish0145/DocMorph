@@ -10,31 +10,31 @@ echo   DocMorph - Smart Document Toolkit (Windows Setup)
 echo ============================================================
 echo.
 
-REM --- 1. Check Python 3.11+ ---
+REM --- 1. Check Python 3.12+ ---
 where python >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Python is not installed or not on PATH.
-    echo         Install Python 3.11+ from https://www.python.org/downloads/
+    echo         Install Python 3.12+ from https://www.python.org/downloads/
     exit /b 1
 )
-python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)"
 if errorlevel 1 (
-    echo [ERROR] Python 3.11 or newer is required.
+    echo [ERROR] Python 3.12 or newer is required.
     python --version
     exit /b 1
 )
 for /f "delims=" %%V in ('python --version') do echo [OK] %%V
 
-REM --- 2. Check Node.js 18+ & npm ---
+REM --- 2. Check Node.js 20+ & npm ---
 where node >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Node.js is not installed or not on PATH.
-    echo         Install Node.js 18+ LTS from https://nodejs.org/
+    echo         Install Node.js 20+ LTS from https://nodejs.org/
     exit /b 1
 )
-node -e "process.exit(parseInt(process.versions.node.split('.')[0], 10) >= 18 ? 0 : 1)"
+node -e "process.exit(parseInt(process.versions.node.split('.')[0], 10) >= 20 ? 0 : 1)"
 if errorlevel 1 (
-    echo [ERROR] Node.js 18 or newer is required.
+    echo [ERROR] Node.js 20 or newer is required.
     node --version
     exit /b 1
 )

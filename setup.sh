@@ -7,29 +7,29 @@ echo "============================================================"
 echo "  DocMorph - Smart Document Toolkit (Linux/macOS Setup)"
 echo "============================================================"
 
-# 1. Check Python 3.11+
+# 1. Check Python 3.12+
 if command -v python3 >/dev/null 2>&1; then
   PY_BIN="python3"
 elif command -v python >/dev/null 2>&1; then
   PY_BIN="python"
 else
-  echo "[ERROR] Python 3.11+ not found. Please install Python 3.11 or newer."
+  echo "[ERROR] Python 3.12+ not found. Please install Python 3.12 or newer."
   exit 1
 fi
 
-"$PY_BIN" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" || {
-  echo "[ERROR] Python 3.11+ is required. Found: $("$PY_BIN" --version)"
+"$PY_BIN" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)" || {
+  echo "[ERROR] Python 3.12+ is required. Found: $("$PY_BIN" --version)"
   exit 1
 }
 echo "[OK] $("$PY_BIN" --version)"
 
-# 2. Check Node.js 18+
+# 2. Check Node.js 20+
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
-  echo "[ERROR] Node.js 18+ and npm are required. Install from https://nodejs.org/"
+  echo "[ERROR] Node.js 20+ and npm are required. Install from https://nodejs.org/"
   exit 1
 fi
-node -e "process.exit(parseInt(process.versions.node.split('.')[0], 10) >= 18 ? 0 : 1)" || {
-  echo "[ERROR] Node.js 18+ is required. Found: $(node --version)"
+node -e "process.exit(parseInt(process.versions.node.split('.')[0], 10) >= 20 ? 0 : 1)" || {
+  echo "[ERROR] Node.js 20+ is required. Found: $(node --version)"
   exit 1
 }
 echo "[OK] Node.js $(node --version)"

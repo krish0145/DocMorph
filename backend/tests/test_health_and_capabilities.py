@@ -38,7 +38,7 @@ def test_health_endpoint(client: TestClient) -> None:
     data = response.json()
     assert data["status"] == "ok"
     assert data["app"] == "DocMorph"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == "1.0.0"
     assert data["free_disk_bytes"] > 0
     assert "in-memory" in data["job_persistence"]
 

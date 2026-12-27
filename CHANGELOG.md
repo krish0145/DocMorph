@@ -5,6 +5,13 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-27 (Release Candidate — All 12 Tools Live)
+
+### Changed
+- Synchronized application version metadata to **`1.0.0`** across `Footer.tsx` (`v1.0.0 · All 12 Tools Live`), `frontend/package.json`, `backend/app/__init__.py`, `backend/app/config.py`, `backend/pyproject.toml`, `README.md`, `SECURITY.md`, and backend health tests.
+- Updated documented minimum runtime versions to match actual installed dependency requirements: **`Python 3.12+`** (required by `numpy 2.5.5`) and **`Node.js 20+`** (required by `react-router-dom` v7 & `pdfjs-dist`; added `"engines": { "node": ">=20.0.0" }` to `frontend/package.json`).
+- Refreshed `home-dark.png`, `home-light.png`, and `compression-result.png` screenshots showing `v1.0.0` labels.
+
 ## [1.0.0-draft] - 2026-12-27 (Phase 6 — Documentation, Installation & Release Prep)
 
 ### Added

@@ -4,8 +4,8 @@ This guide covers automated setup, manual setup, optional external tools, and en
 
 ## 1. System Requirements
 - **OS:** Windows 10/11 (verified), Linux, or macOS (scripts provided, not runtime-tested on Unix hosts yet)
-- **Python:** `3.11+` (tested with `3.12.10`)
-- **Node.js:** `18+` with `npm` (tested with `v24.14.0` / `npm 11.9.0`)
+- **Python:** `3.12+` (tested with `3.12.10`; required by installed `numpy 2.5.5`)
+- **Node.js:** `20+` (`20` or `22+` LTS) with `npm` (tested with `v24.14.0` / `npm 11.9.0`; required by `react-router-dom` v7 & `pdfjs-dist`)
 - **Disk space:** ~1.5 GB for virtual environment, `node_modules`, and temporary workspace buffer (recommended minimum 1 GiB free for large files)
 - **GPU:** Not required
 
