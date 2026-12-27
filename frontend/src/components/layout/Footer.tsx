@@ -96,7 +96,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-dm-border pt-6 text-xs text-dm-muted sm:flex-row">
           <p>© {new Date().getFullYear()} DocMorph Contributors. Open-source under AGPL-3.0-or-later.</p>
-          <p className="font-mono">v0.1.0 · Phase 1 Foundation</p>
+          <p className="font-mono">v0.2.0 · Phase 2 Core Tools</p>
         </div>
       </div>
     </footer>

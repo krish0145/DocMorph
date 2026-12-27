@@ -23,12 +23,18 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
     has_libreoffice = bool(deps["external"]["libreoffice"]["available"])
 
     specs = [
-        ("smart-replace", "Smart Replace", 2, False, []),
-        ("extract-text", "Extract Text", 2, False, []),
+        ("smart-replace", "Smart Replace", 2, True, []),
+        (
+            "extract-text",
+            "Extract Text",
+            2,
+            True,
+            [] if has_tesseract else ["tesseract (Mode B only)"],
+        ),
         ("ocr-scanner", "OCR Scanner", 3, False, [] if has_tesseract else ["tesseract"]),
-        ("remove-pages", "Remove Pages", 2, False, []),
-        ("merge-pdf", "Merge PDF", 2, False, []),
-        ("split-pdf", "Split PDF", 2, False, []),
+        ("remove-pages", "Remove Pages", 2, True, []),
+        ("merge-pdf", "Merge PDF", 2, True, []),
+        ("split-pdf", "Split PDF", 2, True, []),
         (
             "convert-files",
             "Convert Files",
@@ -41,7 +47,7 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
         ("organize-pdf", "Organize PDF", 3, False, []),
         ("extract-images", "Extract Images", 3, False, []),
         ("add-watermark", "Add Watermark", 3, False, []),
-        ("live-preview", "Live Document Preview", 2, False, []),
+        ("live-preview", "Live Document Preview", 2, True, []),
     ]
     return [
         ToolCapability(
@@ -49,7 +55,7 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
             name=name,
             phase=phase,
             implemented=implemented,
-            available=implemented and not missing,
+            available=implemented,
             status_label="Available" if implemented else f"Planned — Phase {phase}",
             missing_dependencies=missing,
         )
@@ -99,9 +105,10 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
         dependencies=deps,
         tools=_build_tool_catalog(deps),
         notes=[
-            "Phase 1 foundation active. Processing tools are scheduled for Phases 2 and 3.",
+            "Phase 2 core document tools active (6 tools live; 6 Phase 3 tools planned).",
+            "Extract Text Mode B (Text + OCR) stays disabled until Tesseract OCR is installed.",
             "Configured file size and page limits are target ceilings, not hardware guarantees.",
-            "In-memory upload and job records do not persist across backend restarts.",
+            "In-memory upload, document, and job records do not persist across backend restarts.",
             (
                 "Local execution processes documents on this computer; "
                 "hosted deployments process on the host server."

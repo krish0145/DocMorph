@@ -9,6 +9,12 @@ import { Footer } from './components/layout/Footer';
 
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const ToolStatusPage = lazy(() => import('./pages/tools/ToolStatusPage'));
+const SmartReplacePage = lazy(() => import('./pages/tools/SmartReplacePage'));
+const ExtractTextPage = lazy(() => import('./pages/tools/ExtractTextPage'));
+const LivePreviewPage = lazy(() => import('./pages/tools/LivePreviewPage'));
+const RemovePagesPage = lazy(() => import('./pages/tools/RemovePagesPage'));
+const MergePdfPage = lazy(() => import('./pages/tools/MergePdfPage'));
+const SplitPdfPage = lazy(() => import('./pages/tools/SplitPdfPage'));
 const AboutPage = lazy(() => import('./pages/About/AboutPage'));
 const PrivacyPage = lazy(() => import('./pages/Privacy/PrivacyPage'));
 
@@ -38,6 +44,12 @@ export default function App() {
                 <Suspense fallback={<RouteLoader />}>
                   <Routes>
                     <Route path="/" element={<HomePage />} />
+                    <Route path="/tools/smart-replace" element={<SmartReplacePage />} />
+                    <Route path="/tools/extract-text" element={<ExtractTextPage />} />
+                    <Route path="/tools/live-preview" element={<LivePreviewPage />} />
+                    <Route path="/tools/remove-pages" element={<RemovePagesPage />} />
+                    <Route path="/tools/merge-pdf" element={<MergePdfPage />} />
+                    <Route path="/tools/split-pdf" element={<SplitPdfPage />} />
                     <Route path="/tools/:toolId" element={<ToolStatusPage />} />
                     <Route path="/about" element={<AboutPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />

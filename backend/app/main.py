@@ -13,8 +13,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image
 
+from app.api.routes.documents import router as documents_router
+from app.api.routes.jobs import router as jobs_router
 from app.api.routes.system import router as system_router
+from app.api.routes.tools import router as tools_router
+from app.api.routes.uploads import router as uploads_router
 from app.config import Settings, get_settings
+from app.core.document_store import DocumentStore
 from app.core.exceptions import DocMorphError
 from app.core.file_manager import FileManager
 from app.core.job_manager import JobManager
@@ -30,16 +35,22 @@ logger = logging.getLogger("docmorph")
 async def _periodic_cleanup_loop(
     file_manager: FileManager,
     upload_manager: UploadManager,
+    document_store: DocumentStore,
     job_manager: JobManager,
     interval_seconds: int,
 ) -> None:
-    """Periodically prune expired temporary files, uploads, and job artifacts."""
+    """Periodically prune expired temporary files, uploads, docs, and job artifacts."""
     while True:
         await asyncio.sleep(interval_seconds)
         try:
             upload_manager.cleanup_expired()
+            document_store.cleanup_expired()
             job_manager.cleanup_expired()
-            active = upload_manager.get_active_ids() | job_manager.get_active_ids()
+            active = (
+                upload_manager.get_active_ids()
+                | document_store.get_active_ids()
+                | job_manager.get_active_ids()
+            )
             file_manager.cleanup_stale(active_ids=active)
         except Exception:
             logger.warning("Periodic temp cleanup encountered an error.")
@@ -58,18 +69,21 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             logger.info("Startup cleanup removed %d stale temporary directories.", removed)
 
         upload_manager = UploadManager(settings, file_manager)
+        document_store = DocumentStore(settings, file_manager)
         job_manager = JobManager(settings, file_manager)
 
         app.state.settings = settings
         app.state.start_time = time.time()
         app.state.file_manager = file_manager
         app.state.upload_manager = upload_manager
+        app.state.document_store = document_store
         app.state.job_manager = job_manager
 
         cleanup_task = asyncio.create_task(
             _periodic_cleanup_loop(
                 file_manager,
                 upload_manager,
+                document_store,
                 job_manager,
                 settings.cleanup_interval_seconds,
             )
@@ -138,6 +152,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         }
 
     app.include_router(system_router, prefix=settings.api_prefix)
+    app.include_router(uploads_router, prefix=settings.api_prefix)
+    app.include_router(documents_router, prefix=settings.api_prefix)
+    app.include_router(jobs_router, prefix=settings.api_prefix)
+    app.include_router(tools_router, prefix=settings.api_prefix)
     return app
 
 

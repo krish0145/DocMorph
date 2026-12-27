@@ -58,3 +58,91 @@ export interface CapabilitiesResponse {
   tools: ToolCapability[];
   notes: string[];
 }
+
+export interface DocumentInfo {
+  document_id: string;
+  filename: string;
+  extension: string;
+  media_type: string;
+  size_bytes: number;
+  page_count: number;
+  is_encrypted: boolean;
+  has_searchable_text: boolean;
+  scanned_page_count: number;
+  created_at: number;
+  metadata: Record<string, unknown>;
+}
+
+export interface JobOutputInfo {
+  filename: string;
+  size_bytes: number | null;
+  media_type: string | null;
+}
+
+export type JobStatusValue =
+  | 'uploading'
+  | 'queued'
+  | 'validating'
+  | 'processing'
+  | 'finalizing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'expired';
+
+export interface JobRecord {
+  job_id: string;
+  operation: string;
+  source_filename: string;
+  source_size_bytes: number;
+  status: JobStatusValue;
+  stage: string;
+  progress_percent: number | null;
+  processed_pages: number;
+  total_pages: number;
+  created_at: number;
+  elapsed_seconds: number | null;
+  estimated_remaining_seconds: number | null;
+  warnings: string[];
+  error_code: string | null;
+  error_message: string | null;
+  recovery_hint: string | null;
+  cancelled: boolean;
+  output: JobOutputInfo | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface ReplaceRuleInput {
+  rule_id: string;
+  find_text: string;
+  replace_text: string;
+  case_sensitive: boolean;
+  whole_word: boolean;
+}
+
+export interface SmartReplaceMatch {
+  match_id: string;
+  rule_id: string;
+  page: number;
+  location?: string;
+  matched_text: string;
+  replace_text: string;
+  context: string;
+  safety: 'safe' | 'warning' | 'skipped';
+  warnings: string[];
+  rotated?: boolean;
+  font_name?: string;
+  font_size?: number;
+  color?: string;
+}
+
+export interface SmartReplaceAnalysis {
+  document_type: 'pdf' | 'docx';
+  total_pages: number;
+  pages_analyzed: number;
+  matches_count: number;
+  pages_with_matches: number[];
+  scanned_pages: number[];
+  matches: SmartReplaceMatch[];
+  warnings: string[];
+}

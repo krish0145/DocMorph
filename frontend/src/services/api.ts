@@ -1,28 +1,234 @@
-import type { CapabilitiesResponse, HealthResponse } from '../types/api';
+import type {
+  CapabilitiesResponse,
+  DocumentInfo,
+  HealthResponse,
+  JobRecord,
+  ReplaceRuleInput,
+  SmartReplaceAnalysis,
+} from '../types/api';
 
 const rawBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 export const API_BASE_URL = rawBase || '';
 export const GITHUB_URL = (import.meta.env.VITE_GITHUB_URL ?? '').trim();
 
-async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024; // 5 MiB
+
+export class ApiError extends Error {
+  code?: string;
+  recoveryHint?: string | null;
+
+  constructor(message: string, code?: string, recoveryHint?: string | null) {
+    super(message);
+    this.code = code;
+    this.recoveryHint = recoveryHint;
+  }
+}
+
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
     credentials: 'include',
-    signal,
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body && typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+      ...(init?.headers ?? {}),
+    },
   });
   if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`);
+    let payload: { message?: string; code?: string; recovery_hint?: string | null } = {};
+    try {
+      payload = (await response.json()) as typeof payload;
+    } catch {
+      // fallback to status text
+    }
+    throw new ApiError(
+      payload.message || `Request failed (${response.status})`,
+      payload.code,
+      payload.recovery_hint,
+    );
   }
   return (await response.json()) as T;
 }
 
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return fetchJson<HealthResponse>('/api/v1/health', signal);
+  return fetchJson<HealthResponse>('/api/v1/health', { signal });
 }
 
 export function getCapabilities(signal?: AbortSignal): Promise<CapabilitiesResponse> {
-  return fetchJson<CapabilitiesResponse>('/api/v1/capabilities', signal);
+  return fetchJson<CapabilitiesResponse>('/api/v1/capabilities', { signal });
+}
+
+export async function uploadFileChunked(
+  file: File,
+  options: {
+    chunkSize?: number;
+    onProgress?: (percent: number, loaded: number, total: number) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<DocumentInfo> {
+  const chunkSize = options.chunkSize || DEFAULT_CHUNK_SIZE;
+  const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+
+  const init = await fetchJson<{ upload_id: string }>('/api/v1/uploads/init', {
+    method: 'POST',
+    signal: options.signal,
+    body: JSON.stringify({
+      filename: file.name,
+      size_bytes: file.size,
+      total_chunks: totalChunks,
+      content_type: file.type || '',
+    }),
+  });
+
+  const uploadId = init.upload_id;
+  try {
+    let loaded = 0;
+    for (let index = 0; index < totalChunks; index++) {
+      if (options.signal?.aborted) {
+        throw new DOMException('Upload cancelled', 'AbortError');
+      }
+      const start = index * chunkSize;
+      const end = Math.min(file.size, start + chunkSize);
+      const blob = file.slice(start, end);
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/uploads/${uploadId}/chunks/${index}`, {
+        method: 'PUT',
+        credentials: 'include',
+        body: blob,
+        signal: options.signal,
+      });
+      if (!response.ok) {
+        const err = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
+        throw new ApiError(err.message || `Failed uploading chunk ${index + 1}`, err.code);
+      }
+      loaded = end;
+      options.onProgress?.(Math.round((loaded / file.size) * 100), loaded, file.size);
+    }
+
+    return await fetchJson<DocumentInfo>(`/api/v1/uploads/${uploadId}/complete`, {
+      method: 'POST',
+      signal: options.signal,
+    });
+  } catch (err) {
+    // Best-effort cleanup of incomplete upload on cancel or failure
+    void fetch(`${API_BASE_URL}/api/v1/uploads/${uploadId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    }).catch(() => undefined);
+    throw err;
+  }
+}
+
+export function getDocumentFileUrl(documentId: string): string {
+  return `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(documentId)}/file`;
+}
+
+export function getDocumentThumbnailUrl(documentId: string, page: number, width = 260): string {
+  return `${API_BASE_URL}/api/v1/documents/${encodeURIComponent(documentId)}/preview?page=${page}&width=${width}`;
+}
+
+export function detectBlankPages(
+  documentId: string,
+): Promise<{ document_id: string; blank_pages: number[]; count: number }> {
+  return fetchJson(`/api/v1/documents/${encodeURIComponent(documentId)}/blank-pages`);
+}
+
+export function deleteDocument(documentId: string): Promise<{ deleted: boolean }> {
+  return fetchJson(`/api/v1/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' });
+}
+
+export function analyzeSmartReplace(payload: {
+  document_id: string;
+  rules: ReplaceRuleInput[];
+  page_range?: string;
+}): Promise<SmartReplaceAnalysis> {
+  return fetchJson('/api/v1/smart-replace/analyze', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startSmartReplace(payload: {
+  document_id: string;
+  rules: ReplaceRuleInput[];
+  page_range?: string;
+  excluded_match_ids?: string[];
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/smart-replace', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startExtractText(payload: {
+  document_id: string;
+  mode: 'text_only' | 'text_and_ocr' | 'text_and_images';
+  export_format: 'txt' | 'md' | 'docx';
+  page_range?: string;
+  include_page_separators: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/extract-text', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startRemovePages(payload: {
+  document_id: string;
+  pages_to_remove: number[];
+  page_range?: string;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/remove-pages', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startMergePdfs(payload: {
+  document_ids: string[];
+  preserve_bookmarks: boolean;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/merge', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startSplitPdf(payload: {
+  document_id: string;
+  mode: 'selected' | 'ranges' | 'every_page' | 'every_n' | 'odd' | 'even';
+  page_range?: string;
+  every_n?: number;
+  output_filename?: string;
+}): Promise<JobRecord> {
+  return fetchJson('/api/v1/split', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getJob(jobId: string): Promise<JobRecord> {
+  return fetchJson(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function cancelJob(jobId: string): Promise<JobRecord> {
+  return fetchJson(`/api/v1/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
+}
+
+export function deleteJob(jobId: string): Promise<{ deleted: boolean }> {
+  return fetchJson(`/api/v1/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
+}
+
+export function getJobDownloadUrl(jobId: string, filename?: string, inline = false): string {
+  const params = new URLSearchParams();
+  if (filename?.trim()) params.set('filename', filename.trim());
+  if (inline) params.set('inline', 'true');
+  const query = params.toString();
+  return `${API_BASE_URL}/api/v1/jobs/${encodeURIComponent(jobId)}/download${query ? `?${query}` : ''}`;
 }
 
 export function formatBytes(bytes: number): string {

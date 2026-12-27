@@ -57,8 +57,17 @@ def test_capabilities_endpoint(client: TestClient) -> None:
 
     tools = data["tools"]
     assert len(tools) == 12
-    # Phase 1 must honestly mark tools as not yet implemented
-    assert all(not tool["implemented"] and not tool["available"] for tool in tools)
+    implemented_ids = {t["id"] for t in tools if t["implemented"]}
+    assert implemented_ids == {
+        "smart-replace",
+        "extract-text",
+        "remove-pages",
+        "merge-pdf",
+        "split-pdf",
+        "live-preview",
+    }
+    phase3_tools = [t for t in tools if t["phase"] == 3]
+    assert all(not t["implemented"] and not t["available"] for t in phase3_tools)
 
 
 def test_root_endpoint(client: TestClient) -> None:

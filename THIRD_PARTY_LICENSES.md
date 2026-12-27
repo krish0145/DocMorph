@@ -45,7 +45,7 @@ This document tracks every direct dependency and optional external binary, its l
 | `vite` | MIT | Build tool & dev server | Dev-only |
 | `typescript` | Apache-2.0 | Type checking | Dev-only |
 | `tailwindcss` | MIT | Styling | Dev-only |
-| `pdfjs-dist` *(Phase 2)* | Apache-2.0 | Client-side PDF preview | Permissive; planned for Phase 2 |
+| `pdfjs-dist` | Apache-2.0 | Client-side local PDF preview (bundled worker) | Permissive |
 
 ## Summary
 All permissive licenses (MIT, BSD-3-Clause, Apache-2.0, ISC, OFL-1.1, MPL-2.0 subprocess) are compatible with `AGPL-3.0-or-later`.

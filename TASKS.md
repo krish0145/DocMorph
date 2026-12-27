@@ -15,15 +15,18 @@
 - [x] Update `PROJECT_STATUS.md` / `HANDOVER.md` and create Phase 1 local Git commit
 - [ ] **STOP and wait for user approval before Phase 2**
 
-## Phase 2 — Core Document Tools (Pending Approval)
-- [ ] Chunked upload endpoints (`/api/v1/uploads/*`) + document info/preview endpoints
-- [ ] Reusable `UploadZone`, `LivePreview` (PDF.js), `ProcessingPanel`, `ResultsPanel`
-- [ ] Extract Text (Modes A, B, C)
-- [ ] Smart Replace (PDF redaction-based, DOCX run-preserving, scanned detection)
-- [ ] Remove Pages
-- [ ] Merge PDF
-- [ ] Split PDF
-- [ ] Phase 2 automated tests & commit
+## Phase 2 — Core Document Tools
+- [x] Chunked upload endpoints (`/api/v1/uploads/*`) + document info/preview/blank-pages endpoints + SSE/cancel/download job endpoints
+- [x] Reusable `UploadZone`, `LivePreview` (locally bundled PDF.js), `ProcessingPanel`, `ResultsPanel`
+- [x] Smart Replace (PDF true redaction removal, DOCX run-preserving, multi-rule non-cascading, match review/exclusion, scanned detection, report)
+- [x] Extract Text (Modes A & C live; Mode B honestly disabled until Tesseract; TXT/MD/DOCX export)
+- [x] Live Document Preview (PDF.js zoom, fit width/page, thumbnails, text search, fullscreen, side-by-side comparison)
+- [x] Remove Pages (lazy thumbnails, range input, odd/even/invert, blank-page detection, zero-page guard)
+- [x] Merge PDF (reorder queue, bookmarks toggle, custom filename)
+- [x] Split PDF (6 modes, custom ranges, single PDF & ZIP export)
+- [x] Embed complete verbatim GNU AGPLv3 text in `LICENSE`
+- [x] Phase 2 automated & E2E tests (`pytest`: 15/15 passed, `ruff`: 0 errors, frontend `tsc` + `build` passed) & commit
+- [ ] **STOP and wait for user approval before Phase 3**
 
 ## Phase 3 — Advanced Tools (Pending Approval; ask before installing Tesseract & LibreOffice)
 - [ ] Request permission for Tesseract OCR & LibreOffice installation

@@ -62,6 +62,11 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ToolCategoryId | 'all'>('all');
 
+  const availableSet = useMemo(() => {
+    const list = status.capabilities?.tools ?? [];
+    return new Set(list.filter((t) => t.available).map((t) => t.id));
+  }, [status.capabilities]);
+
   const filteredTools = useMemo(() => {
     const q = query.trim().toLowerCase();
     return TOOLS.filter((tool) => {
@@ -105,7 +110,7 @@ export default function HomePage() {
             >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-dm-accent/30 bg-dm-accent/10 px-3.5 py-1.5 text-xs font-semibold text-dm-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Phase 1 Foundation · Open Source (AGPL-3.0)
+                Phase 2 Live · 6 Core Tools Ready · Open Source (AGPL-3.0)
               </div>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-dm-primary sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
@@ -163,8 +168,8 @@ export default function HomePage() {
               12 Focused Document Tools
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-dm-muted sm:text-base">
-              Phase 1 delivers the foundation, live API health/capabilities, and responsive UI. Each
-              tool card transparently shows its planned delivery phase — no simulated processing.
+              Six core document tools are live with real backend processing. Phase 3 tools remain
+              transparently marked until implemented and verified.
             </p>
           </div>
 
@@ -237,7 +242,11 @@ export default function HomePage() {
                 </h3>
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((tool) => (
-                    <ToolCard key={tool.id} tool={tool} />
+                    <ToolCard
+                      key={tool.id}
+                      tool={tool}
+                      available={availableSet.has(tool.id)}
+                    />
                   ))}
                 </div>
               </div>

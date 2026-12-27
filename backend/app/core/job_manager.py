@@ -1,12 +1,14 @@
-"""Lightweight in-memory async job manager with bounded worker pool.
+"""Lightweight in-memory async job manager with bounded worker pool and cancellation.
 
 Note: In-memory job records do not survive application restarts.
 """
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -14,8 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Settings
+from app.core.exceptions import DocMorphError, NotFoundError
 from app.core.file_manager import FileManager
-from app.core.security import generate_secure_id
+from app.core.security import generate_secure_id, verify_session_owner
+
+logger = logging.getLogger("docmorph.jobs")
 
 
 class JobStatus(StrEnum):
@@ -39,6 +44,10 @@ ACTIVE_JOB_STATUSES = {
 }
 
 
+class JobCancelledException(Exception):
+    """Raised internally inside worker tasks when cooperative cancellation triggers."""
+
+
 @dataclass
 class JobRecord:
     """State record for a single document-processing job."""
@@ -47,6 +56,8 @@ class JobRecord:
     session_owner: str
     operation: str
     work_dir: Path
+    source_filename: str = ""
+    source_size_bytes: int = 0
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
     finished_at: float | None = None
@@ -58,11 +69,39 @@ class JobRecord:
     warnings: list[str] = field(default_factory=list)
     error_code: str | None = None
     error_message: str | None = None
+    recovery_hint: str | None = None
     output_path: Path | None = None
     output_filename: str | None = None
     output_media_type: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     cancel_event: threading.Event = field(default_factory=threading.Event)
+
+    def check_cancelled(self) -> None:
+        if self.cancel_event.is_set():
+            raise JobCancelledException()
+
+    def update_progress(
+        self,
+        *,
+        status: JobStatus | None = None,
+        stage: str | None = None,
+        processed_pages: int | None = None,
+        total_pages: int | None = None,
+        progress_percent: float | None = None,
+    ) -> None:
+        if status is not None:
+            self.status = status
+        if stage is not None:
+            self.stage = stage
+        if processed_pages is not None:
+            self.processed_pages = processed_pages
+        if total_pages is not None:
+            self.total_pages = total_pages
+        if progress_percent is not None:
+            self.progress_percent = round(max(0.0, min(100.0, progress_percent)), 1)
+        elif self.total_pages > 0:
+            pct = (self.processed_pages / self.total_pages) * 100.0
+            self.progress_percent = round(max(0.0, min(100.0, pct)), 1)
 
     def to_public_dict(self) -> dict[str, Any]:
         """Serialize job status without exposing internal server filesystem paths."""
@@ -90,6 +129,8 @@ class JobRecord:
         return {
             "job_id": self.job_id,
             "operation": self.operation,
+            "source_filename": self.source_filename,
+            "source_size_bytes": self.source_size_bytes,
             "status": self.status.value,
             "stage": self.stage,
             "progress_percent": self.progress_percent,
@@ -101,6 +142,7 @@ class JobRecord:
             "warnings": list(self.warnings),
             "error_code": self.error_code,
             "error_message": self.error_message,
+            "recovery_hint": self.recovery_hint,
             "cancelled": self.cancel_event.is_set(),
             "output": (
                 {
@@ -128,7 +170,15 @@ class JobManager:
             thread_name_prefix="docmorph-worker",
         )
 
-    def create_job(self, *, session_owner: str, operation: str) -> JobRecord:
+    def create_job(
+        self,
+        *,
+        session_owner: str,
+        operation: str,
+        source_filename: str = "",
+        source_size_bytes: int = 0,
+        total_pages: int = 0,
+    ) -> JobRecord:
         job_id = generate_secure_id("job_")
         work_dir = self.file_manager.create_scoped_dir(self.file_manager.jobs_dir, job_id)
         record = JobRecord(
@@ -136,10 +186,78 @@ class JobManager:
             session_owner=session_owner,
             operation=operation,
             work_dir=work_dir,
+            source_filename=source_filename,
+            source_size_bytes=source_size_bytes,
+            total_pages=total_pages,
         )
         with self._lock:
             self._jobs[job_id] = record
         return record
+
+    def submit_job(self, record: JobRecord, task_fn: Callable[[JobRecord], None]) -> JobRecord:
+        """Dispatch CPU/IO-intensive job onto the bounded worker pool."""
+
+        def _runner() -> None:
+            record.started_at = time.time()
+            try:
+                record.check_cancelled()
+                record.update_progress(status=JobStatus.PROCESSING, stage="Processing document")
+                task_fn(record)
+                record.check_cancelled()
+                record.status = JobStatus.COMPLETED
+                record.progress_percent = 100.0
+                record.stage = "Completed"
+                record.finished_at = time.time()
+            except JobCancelledException:
+                record.status = JobStatus.CANCELLED
+                record.stage = "Cancelled"
+                record.finished_at = time.time()
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+            except DocMorphError as exc:
+                record.status = JobStatus.FAILED
+                record.stage = "Failed"
+                record.error_code = exc.code
+                record.error_message = exc.message
+                record.recovery_hint = exc.recovery_hint
+                record.finished_at = time.time()
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+            except Exception:
+                logger.error("Job %s failed with an unexpected internal error.", record.operation)
+                record.status = JobStatus.FAILED
+                record.stage = "Failed"
+                record.error_code = "PROCESSING_ERROR"
+                record.error_message = "Document processing failed unexpectedly."
+                record.recovery_hint = "Verify the input file is valid and try again."
+                record.finished_at = time.time()
+                self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+
+        self.executor.submit(_runner)
+        return record
+
+    def get_job(self, job_id: str, session_owner: str | None) -> JobRecord:
+        with self._lock:
+            record = self._jobs.get(job_id)
+        if not record:
+            raise NotFoundError("Job not found or has expired.", code="JOB_NOT_FOUND")
+        verify_session_owner(record.session_owner, session_owner)
+        return record
+
+    def cancel_job(self, job_id: str, session_owner: str | None) -> JobRecord:
+        record = self.get_job(job_id, session_owner)
+        record.cancel_event.set()
+        if record.status == JobStatus.QUEUED:
+            record.status = JobStatus.CANCELLED
+            record.stage = "Cancelled"
+            record.finished_at = time.time()
+            self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
+        return record
+
+    def delete_job(self, job_id: str, session_owner: str | None) -> None:
+        record = self.get_job(job_id, session_owner)
+        record.cancel_event.set()
+        with self._lock:
+            self._jobs.pop(job_id, None)
+        self.file_manager.safe_remove_dir(self.file_manager.jobs_dir, record.work_dir)
 
     def get_active_ids(self) -> set[str]:
         with self._lock:
