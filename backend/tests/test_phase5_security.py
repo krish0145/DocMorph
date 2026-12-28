@@ -100,7 +100,10 @@ def test_cross_session_document_access_blocked(client: TestClient) -> None:
     client.put(f"/api/v1/uploads/{uid}/chunks/0", content=content).raise_for_status()
     doc = client.post(f"/api/v1/uploads/{uid}/complete").json()
 
-    # Different session cookie must receive 403 FORBIDDEN
+    # Different session cookie must receive 403 FORBIDDEN.
+    # Clear existing cookie jar first because httpx2 retains domain-scoped cookies
+    # when setting a cookie without a matching domain.
+    client.cookies.clear()
     client.cookies.set("docmorph_session", "ses_attacker_other_session")
     res_info = client.get(f"/api/v1/documents/{doc['document_id']}/info")
     assert res_info.status_code == 403

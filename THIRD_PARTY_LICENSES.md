@@ -28,9 +28,12 @@ This document tracks every direct dependency and optional external binary, its l
 | `fire` | `0.7.1` | Apache-2.0 | Transitive dependency of `pdf2docx` | Permissive |
 | `termcolor` | `3.4.0` | MIT | Transitive dependency of `fire` | Permissive |
 | `certifi` | `2026.11.20` | MPL-2.0 | Transitive TLS CA bundle | File-level copyleft |
-| `pytest` *(dev)* | `9.2.0` | MIT | Automated testing (upgraded from `8.4.2`) | Dev-only |
-| `httpx` *(dev)* | `0.29.0` | BSD-3-Clause | FastAPI TestClient transport | Dev-only |
-| `ruff` *(dev)* | `0.17.8` | MIT | Linting & formatting | Dev-only |
+| `pytest` *(dev)* | `9.2.0` | MIT | Automated testing (`requirements-dev.txt`) | Dev-only |
+| `httpx2` *(dev)* | `2.18.3` | BSD-3-Clause | FastAPI / Starlette `TestClient` transport (`requirements-dev.txt`) | Dev-only |
+| `httpcore2` *(dev)* | `2.18.3` | BSD-3-Clause | Transitive dependency of `httpx2` | Dev-only |
+| `truststore` *(dev)* | `0.10.5` | MIT | Transitive dependency of `httpx2` | Dev-only |
+| `httpx` *(dev, legacy)* | `0.29.0` | BSD-3-Clause | Replaced by `httpx2` for `TestClient` | Dev-only |
+| `ruff` *(dev)* | `0.17.8` | MIT | Linting & formatting (`requirements-dev.txt`) | Dev-only |
 
 ## Optional External System Binaries (Not Bundled)
 

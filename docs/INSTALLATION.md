@@ -40,8 +40,8 @@ source .venv/bin/activate
 
 pip install --upgrade pip
 pip install -r requirements.txt
-# Optional dev tools:
-pip install pytest ruff pip-audit
+# Optional dev/test/audit tools (includes httpx2 for Starlette TestClient):
+pip install -r requirements-dev.txt
 ```
 
 Start the backend (localhost only by default):

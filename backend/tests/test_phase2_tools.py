@@ -157,12 +157,19 @@ def test_chunked_upload_duplicate_safety_and_session_isolation(
     assert raw.status_code == 200
     assert raw.content.startswith(b"%PDF-")
 
-    # Another isolated session cannot access this document
-    blocked = client.get(
-        f"/api/v1/documents/{doc_id}/info",
-        cookies={"docmorph_session": "ses_intruder_token"},
-    )
-    assert blocked.status_code == 403
+    # Another isolated session cannot access this document.
+    # Clear and restore the cookie jar so httpx2 sends only the intruder cookie
+    # (per-request cookies= is deprecated in Starlette and keeps domain-scoped cookies).
+    original_cookies = list(client.cookies.jar)
+    try:
+        client.cookies.clear()
+        client.cookies.set("docmorph_session", "ses_intruder_token")
+        blocked = client.get(f"/api/v1/documents/{doc_id}/info")
+        assert blocked.status_code == 403
+    finally:
+        client.cookies.clear()
+        for cookie in original_cookies:
+            client.cookies.jar.set_cookie(cookie)
 
     # Cancel incomplete upload cleans up
     init = client.post(

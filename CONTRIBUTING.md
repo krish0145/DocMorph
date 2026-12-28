@@ -15,6 +15,7 @@ See [`docs/INSTALLATION.md`](docs/INSTALLATION.md) or run `setup.bat` (Windows) 
 ### Backend
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 .venv/Scripts/ruff.exe check app tests   # or .venv/bin/ruff
 .venv/Scripts/pytest.exe                 # or .venv/bin/pytest
 ```

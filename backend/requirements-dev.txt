@@ -1,4 +1,6 @@
+# Development, testing, linting, and vulnerability auditing dependencies
 -r requirements.txt
-pytest>=8.3,<9.0
-httpx>=0.27,<1.0
-ruff>=0.8,<1.0
+httpx2>=2.0.0,<3.0
+pytest>=9.0.3,<10.0
+ruff>=0.11.0,<1.0
+pip-audit>=2.9.0,<3.0
