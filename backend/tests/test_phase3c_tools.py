@@ -13,7 +13,7 @@ from app.core.format_manager import convert_with_libreoffice
 from app.main import create_app
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 
 @pytest.fixture()
@@ -51,15 +51,17 @@ def _wait(client: TestClient, job_id: str, timeout: float = 60.0) -> dict:
 
 
 def _make_text_png(text: str = "DocMorph OCR Test 123") -> bytes:
-    im = Image.new("RGB", (680, 120), color="white")
-    draw = ImageDraw.Draw(im)
+    """Render deterministic high-resolution text using PyMuPDF's bundled Helvetica font."""
+    doc = pymupdf.open()
     try:
-        font = ImageFont.truetype("arial.ttf", 40)
-    except Exception:
-        font = ImageFont.load_default()
-    draw.text((24, 34), text, fill="black", font=font)
+        page = doc.new_page(width=680, height=120)
+        page.insert_text((28, 76), text, fontsize=44, fontname="helv", color=(0, 0, 0))
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(2.0, 2.0), alpha=False)
+        im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    finally:
+        doc.close()
     buf = io.BytesIO()
-    im.save(buf, format="PNG")
+    im.save(buf, format="PNG", dpi=(300, 300))
     return buf.getvalue()
 
 
