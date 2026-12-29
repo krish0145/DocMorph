@@ -167,4 +167,6 @@
 - [x] Create `scripts/cloud_smoke_test.py` (12 tools, security, concurrency, memory/OOM/orphan checks, synthetic fixtures only)
 - [x] Create `.github/workflows/cloud-validation.yml` (`--memory=512m --memory-swap=512m --cpus=0.1`)
 - [x] Verify locally (`73/73` pytest, Ruff, `pip check`, frontend build `7.11s`, YAML + AST checks) & write `CLOUD_VALIDATION_REPORT.md`
-- [ ] **Owner approval:** Push `feature/cloud-deployment` to run `cloud-validation.yml` on GitHub Actions (do NOT start Phase 7D automatically)
+- [x] Push `feature/cloud-deployment` to run Cloud Docker Validation #1 (11/12 tools passed; `174.1 MB / 512 MB` peak RAM)
+- [x] **Phase 7C.1:** Fix Remove Pages (`remaining_pages`) & Merge (`total_pages`) smoke-test mismatches, add real downloaded PDF content checks, add spoofed-XFF live rate-limit check, declare `DOCMORPH_TRUSTED_PROXY_HOPS="0"` (`73/73` pytest, Ruff, build `5.86s`)
+- [ ] Verify Cloud Docker Validation #2 completes 12/12 green (do NOT start Phase 7D automatically)

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
 
+### Fixed (Phase 7C.1)
+- Fixed smoke-test response-field mismatches discovered in Cloud Docker Validation #1 (`11/12` passed, `174.1 MB / 512 MB` peak RAM): `page_remover.py` returns `remaining_pages` (not `output_pages`) and `pdf_merger.py` returns `total_pages` (not `output_pages`, which logged `Nonep`).
+- Strengthened `scripts/cloud_smoke_test.py` to download and inspect actual PDF bytes via PyMuPDF for Remove Pages (`Page 1` & `Page 3` retained, `Page 2` removed) and Merge Files (`5` pages with PDF + DOCX content), verify Split ZIP flags, and rotate spoofed `X-Forwarded-For` headers during live `429` rate-limit testing.
+- Explicitly configured `DOCMORPH_TRUSTED_PROXY_HOPS="0"` in `render.yaml` and `.github/workflows/cloud-validation.yml`.
+
 ### Added
 - Constrained Docker validation workflow (`.github/workflows/cloud-validation.yml`) running the production image under `--memory=512m --memory-swap=512m --cpus=0.1` on `ubuntu-latest` with `permissions: contents: read`.
 - Zero-dependency synthetic smoke test script (`scripts/cloud_smoke_test.py`) covering all 12 tools, non-root execution, SPA/HSTS/CSP/404, LibreOffice + Tesseract (`eng`/`hin`/`guj`), cookie flags, cross-session isolation, oversized chunk cap, per-IP rate limiting, simultaneous heavy-job serialization, POSIX `os.killpg` grandchild cleanup, peak memory (`docker stats`), OOM flag, orphan process check, and temp storage cleanup.

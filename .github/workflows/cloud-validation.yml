@@ -46,6 +46,7 @@ jobs:
             -e DOCMORPH_CORS_ORIGINS=https://docmorph.onrender.com \
             -e DOCMORPH_COOKIE_SECURE=true \
             -e DOCMORPH_TRUST_PROXY_HEADERS=true \
+            -e DOCMORPH_TRUSTED_PROXY_HOPS=0 \
             -e DOCMORPH_RATE_LIMIT_ENABLED=true \
             -e DOCMORPH_ENABLE_API_DOCS=false \
             docmorph:cloud-test

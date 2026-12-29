@@ -256,6 +256,33 @@ print(json.dumps({k: base64.b64encode(v).decode("ascii") for k, v in out.items()
     return fixtures
 
 
+def _inspect_pdf_in_container(container: str, pdf_bytes: bytes) -> dict[str, Any]:
+    """Open downloaded PDF bytes via PyMuPDF inside the container and return pages/text."""
+    code = (
+        "import json, sys, pymupdf\n"
+        "raw = sys.stdin.buffer.read()\n"
+        "doc = pymupdf.open(stream=raw, filetype='pdf')\n"
+        "try:\n"
+        "    pages = [doc[i].get_text('text') for i in range(doc.page_count)]\n"
+        "    print(json.dumps({'page_count': doc.page_count, 'pages': pages}))\n"
+        "finally:\n"
+        "    doc.close()\n"
+    )
+    res = subprocess.run(
+        ["docker", "exec", "-i", container, "python", "-c", code],
+        input=pdf_bytes,
+        shell=False,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"PDF inspection failed: {res.stderr.decode('utf-8', 'replace')}"
+        )
+    return json.loads(res.stdout.decode("utf-8"))
+
+
 def _check_oom(container: str) -> bool:
     res = _run_cmd(
         ["docker", "inspect", "--format", "{{.State.OOMKilled}}", container], timeout=10
@@ -511,6 +538,8 @@ def main() -> int:
         def chk_rate_limit():
             hits = []
             for i in range(12):
+                # Rotate a spoofed X-Forwarded-For header on every request to verify
+                # True-Client-IP precedence prevents rate-limit bypass on Render/CF.
                 st, hdrs, _b = s_rl.post_json(
                     "/api/v1/smart-replace/page-numbers",
                     {
@@ -525,13 +554,14 @@ def main() -> int:
                         "color_hex": "#000000",
                         "skip_first_page": False,
                     },
+                    headers={"X-Forwarded-For": f"203.0.113.{i + 1}"},
                 )
                 hits.append(st)
                 if st == 429:
                     assert hdrs.get("retry-after") == "60"
                     break
             assert 429 in hits, f"Expected 429 rate limit, got {hits}"
-            return f"429 triggered at req {len(hits)}"
+            return f"429 triggered at req {len(hits)} (spoofed XFF blocked)"
 
         record("Security: Cookie flags, isolation, host & chunk cap", chk_secure_cookie_and_isolation)
         record("Security: Per-IP rate limiting (429)", chk_rate_limit)
@@ -581,8 +611,18 @@ def main() -> int:
                 {"document_id": doc_pdf_a["document_id"], "pages_to_remove": [2]},
             )
             fin = s_tools_a.wait_job(j["job_id"])
-            assert fin["status"] == "completed" and fin["metadata"]["output_pages"] == 2, fin
-            return "3p -> 2p OK"
+            assert fin["status"] == "completed", fin
+            meta = fin["metadata"]
+            assert meta["original_pages"] == 3, meta
+            assert meta["remaining_pages"] == 2, meta
+            assert meta["removed_pages"] == [2], meta
+            dl_st, _dh, pdf_bytes = s_tools_a.request("GET", f"/api/v1/jobs/{j['job_id']}/download")
+            assert dl_st == 200 and pdf_bytes.startswith(b"%PDF-"), f"download status={dl_st}"
+            info = _inspect_pdf_in_container(args.container, pdf_bytes)
+            assert info["page_count"] == 2, info
+            assert "Page 1" in info["pages"][0] and "Page 2" not in info["pages"][0], info
+            assert "Page 3" in info["pages"][1] and "Page 2" not in info["pages"][1], info
+            return "3p -> 2p verified (Page 1 & Page 3 retained)"
 
         def chk_tool5_merge():
             _s, _h, j = s_tools_a.post_json(
@@ -591,7 +631,16 @@ def main() -> int:
             )
             fin = s_tools_a.wait_job(j["job_id"])
             assert fin["status"] == "completed", fin
-            return f"Mixed PDF+DOCX+PNG ({fin['metadata'].get('output_pages')}p)"
+            meta = fin["metadata"]
+            assert meta["files_merged"] == 3, meta
+            assert meta["total_pages"] == 5, meta
+            dl_st, _dh, pdf_bytes = s_tools_a.request("GET", f"/api/v1/jobs/{j['job_id']}/download")
+            assert dl_st == 200 and pdf_bytes.startswith(b"%PDF-"), f"download status={dl_st}"
+            info = _inspect_pdf_in_container(args.container, pdf_bytes)
+            assert info["page_count"] == 5, info
+            combined_text = "\n".join(info["pages"])
+            assert "Page 1" in combined_text and "DocMorph Cloud Fixture" in combined_text, info
+            return f"Mixed PDF+DOCX+PNG verified ({info['page_count']}p)"
 
         def chk_tool6_split():
             _s, _h, j = s_tools_b.post_json(
@@ -600,7 +649,9 @@ def main() -> int:
             )
             fin = s_tools_b.wait_job(j["job_id"])
             assert fin["status"] == "completed", fin
-            return f"files={fin['metadata'].get('output_files_count')}"
+            assert fin["metadata"]["output_files_count"] == 3, fin
+            assert fin["metadata"]["is_zip"] is True, fin
+            return f"files={fin['metadata']['output_files_count']} (ZIP)"
 
         def chk_tool7_convert_all():
             _s, _h, j_uni = s_tools_c.post_json(

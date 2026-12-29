@@ -3,11 +3,11 @@
 _Last updated: 2026-12-29_
 
 ## Current State
-- **Phase:** **Phase 7C Complete locally** on branch `feature/cloud-deployment` (added `.github/workflows/cloud-validation.yml`, `scripts/cloud_smoke_test.py`, unified `heavy_job_semaphore` across all 14 job ops + `.doc` analyze routes, proxy-spoofing hardening — **`73/73` pytest green**, Ruff 0 errors, frontend build `7.11s`, `npm audit` 0 vulns, `pip-audit` 1 unpatched upstream `CVE-2026-137940` on PyPI `pillow 13.0.0`). Constrained `512 MB` / `0.1 CPU` Docker run awaits owner approval to push `feature/cloud-deployment` to GitHub Actions.
+- **Phase:** **Phase 7C.1 Complete** on branch `feature/cloud-deployment` (Cloud Docker Validation #1 passed 11/12 tools at **`174.1 MB / 512 MB`** peak RAM; fixed smoke-test metadata mismatches `remaining_pages` & `total_pages`, added real downloaded PDF content inspection & spoofed-XFF test — **`73/73` pytest green**, Ruff 0 errors, frontend build `5.86s`, `npm audit` 0 vulns, `pip-audit` 1 unpatched upstream `CVE-2026-137940` on PyPI `pillow 13.0.0`). Pushing triggers Cloud Docker Validation #2.
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Branch:** `feature/cloud-deployment` (local only — not pushed or merged)
+- **Active Branch:** `feature/cloud-deployment` (pushed for CI validation only; not merged into `main`)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 7C commit on `feature/cloud-deployment` (see `git log -1`)
+- **Last verified commit:** Phase 7C.1 commit on `feature/cloud-deployment` (see `git log -1`)
 - **Key docs:** `CLOUD_VALIDATION_REPORT.md`, `CLOUD_DEPLOYMENT_PLAN.md`, `CLOUD_SECURITY_REPORT.md`, `README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PERFORMANCE_REPORT.md`, `SECURITY_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.

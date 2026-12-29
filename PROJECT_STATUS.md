@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-29 (Phase 7C cloud validation workflow & hardening on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-29 (Phase 7C.1 smoke-test validation fix on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C Complete locally** (added `.github/workflows/cloud-validation.yml`, `scripts/cloud_smoke_test.py`, unified `heavy_job_semaphore` across all 14 jobs + `.doc` analyze routes, proxy-spoofing hardening; **`73/73` pytest green**; constrained `512 MB` / `0.1 CPU` Docker run awaits pushing `feature/cloud-deployment` to GitHub Actions). See [CLOUD_DEPLOYMENT_PLAN.md](CLOUD_DEPLOYMENT_PLAN.md), [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md), and [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C.1 Complete** (Run #1 passed 11/12 tools at **`174.1 MB / 512 MB`** peak RAM; fixed smoke-test metadata key mismatches `remaining_pages` & `total_pages`, added real downloaded PDF content checks, spoofed-XFF rate-limit check, and explicit `DOCMORPH_TRUSTED_PROXY_HOPS="0"`; **`73/73` pytest green**; awaiting Cloud Docker Validation #2). See [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

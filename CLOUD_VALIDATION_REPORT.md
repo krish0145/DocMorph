@@ -4,22 +4,33 @@ _Date: 2026-12-29 | Branch: `feature/cloud-deployment` | Existing Release: `v1.0
 
 ## 1. Execution Status Summary
 
-This report strictly distinguishes **tests executed locally on Windows** from **constrained Docker container tests prepared for GitHub Actions** (not yet executed because `feature/cloud-deployment` has not been pushed yet).
+This report strictly distinguishes **tests executed locally on Windows**, **GitHub Actions Cloud Docker Validation #1 (completed)**, and **Cloud Docker Validation #2 (triggered after Phase 7C.1 push)**.
 
 | Category | Executed? | Result | Environment |
 | :--- | :--- | :--- | :--- |
-| Full backend `pytest` suite | **Yes (local)** | **`73 passed in 90.71s`** (0 failed, 0 warnings, 0 skipped) | Windows 11, Python `3.12.10` |
+| Full backend `pytest` suite | **Yes (local)** | **`73 passed in 79.24s`** (0 failed, 0 warnings, 0 skipped) | Windows 11, Python `3.12.10` |
 | Backend `ruff check app tests` | **Yes (local)** | **`All checks passed!`** | Windows 11 |
-| Backend `pip check` | **Yes (local)** | **`No broken requirements found.`** | Windows 11 |
-| Frontend `tsc --noEmit && vite build` | **Yes (local)** | **Passed (`7.11s`)** | Windows 11, Node `v24.14.0` |
+| Frontend `tsc --noEmit && vite build` | **Yes (local)** | **Passed (`5.86s`)** | Windows 11, Node `v24.14.0` |
 | `npm audit` | **Yes (local)** | **`0 vulnerabilities`** | Windows 11 |
 | `pip-audit --format json` | **Yes (local)** | **`1` unpatched upstream** (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`) | Windows 11 |
-| Workflow YAML & smoke script AST checks | **Yes (local)** | **Passed** (`cloud-validation.yml`, `cloud_smoke_test.py` + embedded scripts) | Windows 11 |
-| **Docker build + `512 MB` / `0.1 CPU` / no-extra-swap run** | **Pending GitHub Actions** | **Not yet executed** (Docker is not installed locally; branch not pushed yet) | `ubuntu-latest` CI |
-| **All 12 tools + LibreOffice + Tesseract + `pdf2docx` RSS/latency** | **Pending GitHub Actions** | **Not yet measured** | `ubuntu-latest` CI |
-| **POSIX `os.killpg` grandchild-kill test** | **Pending GitHub Actions** | **Not yet executed** (script ready in `scripts/cloud_smoke_test.py`) | `ubuntu-latest` CI |
+| Workflow YAML & smoke script AST checks | **Yes (local)** | **Passed** (`cloud-validation.yml`, `render.yaml`, `cloud_smoke_test.py` + embedded scripts) | Windows 11 |
+| **Cloud Docker Validation #1 (`1a3e1ff`)** | **Yes (GitHub Actions)** | **11 / 12 tools passed**; peak container memory **`174.1 MB / 512 MB`**; Tool 4 failed with `KeyError: 'output_pages'`, Tool 5 logged `Nonep` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
+| **Cloud Docker Validation #2 (Phase 7C.1 fix)** | **Pending run** | Triggered by pushing the Phase 7C.1 commit to `origin/feature/cloud-deployment` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
 
-> **Honest claim:** DocMorph does **not** yet claim all 12 tools fit within Render Free's `512 MB` RAM / `0.1 CPU` envelope until `cloud-validation.yml` runs on GitHub Actions and reports actual peak memory, latency, and `OOMKilled=false`.
+> **Artifact access note:** This sandbox cannot download authenticated GitHub Actions artifacts directly, so the Phase 7C.1 audit inspected the reported failures directly against the backend services and smoke test source. After Validation #2 runs, inspect its summary/artifact on GitHub Actions to verify 12/12 tools pass with `OOMKilled=false` and zero orphaned processes.
+
+## 1A. Phase 7C.1 Root Cause & Strengthened Smoke Validation
+Both Run #1 anomalies were **smoke-test response-field mismatches**, not backend application defects:
+- **Tool 4 (`Remove Pages`):** `backend/app/services/page_remover.py` returns `remaining_pages`, `original_pages`, and `removed_pages` (not `output_pages`).
+- **Tool 5 (`Merge Files`):** `backend/app/services/pdf_merger.py` returns `total_pages` and `files_merged` (not `output_pages`, which caused `.get('output_pages')` to print `Nonep`).
+- **Strengthened checks in `scripts/cloud_smoke_test.py`:**
+  - Verified actual keys across all backend services (`page_remover`, `pdf_merger`, `pdf_splitter`, `pdf_organizer`, `image_extractor`, `watermark_service`).
+  - Added `_inspect_pdf_in_container()` to **download and open** the real output PDF bytes via PyMuPDF for both Remove Pages (`page_count == 2`, `Page 1` & `Page 3` retained, `Page 2` absent) and Merge Files (`page_count == 5`, text from both PDF and DOCX verified).
+  - Tightened Split PDF assertions (`output_files_count == 3`, `is_zip is True`).
+  - Updated live `chk_rate_limit()` to rotate spoofed `X-Forwarded-For` headers while holding `True-Client-IP` constant (confirming `429` still fires against spoofed XFF on Render/Cloudflare).
+  - Declared `DOCMORPH_TRUSTED_PROXY_HOPS="0"` explicitly in both `render.yaml` and `.github/workflows/cloud-validation.yml`.
+
+> **Honest claim:** DocMorph will claim all 12 tools pass under `512 MB` RAM / `0.1 CPU` only after Cloud Docker Validation #2 completes green.
 
 ## 2. Phase 7C Hardening & Audit Fixes Completed Locally
 1. **Shared `heavy_job_semaphore` coverage (`backend/app/core/job_manager.py`, `backend/app/api/routes/tools.py`):**

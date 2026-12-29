@@ -28,6 +28,8 @@ services:
         value: "true"
       - key: DOCMORPH_TRUST_PROXY_HEADERS
         value: "true"
+      - key: DOCMORPH_TRUSTED_PROXY_HOPS
+        value: "0"
       - key: DOCMORPH_ENABLE_API_DOCS
         value: "false"
       - key: DOCMORPH_RATE_LIMIT_ENABLED
