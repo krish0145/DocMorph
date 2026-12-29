@@ -45,6 +45,9 @@ def _recompress_image_bytes(
     """Safely downsample/JPEG-recompress opaque raster image if it shrinks."""
     try:
         with Image.open(io.BytesIO(raw)) as im:
+            # Skip signed 32-bit integer images as defense-in-depth (CVE-2026-137940)
+            if im.mode in {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}:
+                return raw, False
             # Preserve transparent PNGs/icons cleanly unless significantly shrunk
             if im.mode in ("RGBA", "LA", "P") and "transparency" in im.info:
                 return raw, False

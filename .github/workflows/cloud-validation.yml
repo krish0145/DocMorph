@@ -5,6 +5,7 @@ on:
   push:
     branches: [feature/cloud-deployment]
     paths:
+      - "backend/app/**"
       - "Dockerfile"
       - ".dockerignore"
       - "render.yaml"

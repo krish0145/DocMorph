@@ -265,6 +265,13 @@ out["sample.docx"] = dbuf.getvalue()
 # 6. Unicode TXT (English + Hindi + Gujarati)
 out["unicode.txt"] = "DocMorph Cloud Test\nनमस्ते भारत\nનમસ્તે ગુજરાત\n".encode("utf-8")
 
+# 7. Crafted signed 32-bit mode-I TIFF (CVE-2026-137940 defense-in-depth fixture)
+bad_tiff = Image.new("I", (4, 4))
+bad_tiff.putpixel((0, 0), -2147483648)
+tbuf = io.BytesIO()
+bad_tiff.save(tbuf, format="TIFF")
+out["bad_mode_i.tiff"] = tbuf.getvalue()
+
 print(json.dumps({k: base64.b64encode(v).decode("ascii") for k, v in out.items()}))
 """
     import base64
@@ -507,7 +514,9 @@ def main() -> int:
                 st_d, _hd, raw_d = s_infra.request("GET", doc_path)
                 assert st_d == 404, f"{doc_path} should be 404 in cloud mode (got {st_d}, body={raw_d[:120]!r})"
                 assert b"<!doctype html>" not in raw_d.lower(), f"{doc_path} leaked SPA index.html"
-            return "SPA+HSTS+CSP+disabled docs 404 OK"
+            st_diag, _hdiag, _bdiag = s_infra.request("GET", "/api/v1/diagnostics/proxy")
+            assert st_diag == 404, f"/api/v1/diagnostics/proxy should be disabled by default (got {st_diag})"
+            return "SPA+HSTS+CSP+disabled docs/diag 404 OK"
 
         def chk_caps_and_langs():
             st, _h, caps = s_infra.get_json("/api/v1/capabilities")
@@ -597,7 +606,18 @@ def main() -> int:
             )
             assert st_ov == 413, f"Expected 413 on oversized chunk, got {st_ov}"
             s_sec.request("DELETE", f"/api/v1/uploads/{uid}")
-            return "Secure+HttpOnly+403+400+413 OK"
+            # Verify signed 32-bit mode-I TIFF upload is blocked (CVE-2026-137940 mitigation)
+            bad_tiff = fixtures["bad_mode_i.tiff"]
+            ti_st, _th, ti_body = s_sec.post_json(
+                "/api/v1/uploads/init",
+                {"filename": "bad.tiff", "size_bytes": len(bad_tiff), "total_chunks": 1},
+            )
+            assert ti_st == 200, ti_body
+            ti_uid = ti_body["upload_id"]
+            s_sec.request("PUT", f"/api/v1/uploads/{ti_uid}/chunks/0", body=bad_tiff)
+            tc_st, _tch, tc_body = s_sec.post_json(f"/api/v1/uploads/{ti_uid}/complete", {})
+            assert tc_st == 400 and tc_body.get("code") == "UNSAFE_TIFF_FORMAT", (tc_st, tc_body)
+            return "Secure+HttpOnly+403+400+413+TIFF-block OK"
 
         def chk_rate_limit():
             hits = []

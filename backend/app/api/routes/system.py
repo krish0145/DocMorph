@@ -8,6 +8,7 @@ import time
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from app.core.format_manager import build_compatibility_matrix
 from app.schemas.common import (
@@ -204,3 +205,42 @@ async def proxy_header_diagnostics(request: Request) -> JSONResponse:
             "forwarded_proto": fwd_proto,
         }
     )
+
+
+class AccessLoginRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=256)
+
+
+@router.post(
+    "/access/login",
+    include_in_schema=False,
+    summary="Exchange restricted-preview token via JSON body for HttpOnly cookie",
+)
+async def access_gate_login(payload: AccessLoginRequest, request: Request) -> JSONResponse:
+    """Header-free alternative avoiding URL query-string token leakage."""
+    settings = request.app.state.settings
+    expected = settings.access_gate_token.strip()
+    if not expected:
+        return JSONResponse(
+            status_code=404,
+            content={"code": "NOT_FOUND", "message": "Access gate is not enabled."},
+        )
+    if not secrets.compare_digest(payload.token, expected):
+        return JSONResponse(
+            status_code=401,
+            content={"code": "ACCESS_RESTRICTED", "message": "Invalid access token."},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
+    resp = JSONResponse(
+        content={"authenticated": True},
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+    resp.set_cookie(
+        key=settings.access_gate_cookie_name,
+        value=expected,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/",
+    )
+    return resp

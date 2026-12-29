@@ -357,6 +357,29 @@ def test_tiff_cve_2026_137940_defense_in_depth(tmp_path: Path) -> None:
         validate_file_signature(mode_i_path, ".tiff")
     assert exc_info.value.code == "UNSAFE_TIFF_FORMAT"
 
+    # Multi-page TIFF with signed 32-bit mode-I on a trailing frame is blocked
+    mixed_path = tmp_path / "mixed_frames.tiff"
+    f1 = Image.new("RGB", (4, 4), color=(255, 255, 255))
+    f2 = Image.new("I", (4, 4))
+    f2.putpixel((0, 0), -2147483648)
+    f1.save(mixed_path, format="TIFF", save_all=True, append_images=[f2])
+    with pytest.raises(ValidationError) as exc_info2:
+        validate_file_signature(mixed_path, ".tiff")
+    assert exc_info2.value.code == "UNSAFE_TIFF_FORMAT"
+
+    # Multi-page TIFF exceeding max_frames (64) is rejected instead of silently passing unchecked
+    many_path = tmp_path / "many_frames.tiff"
+    base = Image.new("L", (2, 2), color=128)
+    base.save(
+        many_path,
+        format="TIFF",
+        save_all=True,
+        append_images=[Image.new("L", (2, 2), color=i % 255) for i in range(64)],
+    )
+    with pytest.raises(ValidationError) as exc_info3:
+        validate_file_signature(many_path, ".tiff")
+    assert exc_info3.value.code == "TOO_MANY_TIFF_FRAMES"
+
 
 def test_restricted_access_gate_and_health_exemption(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
@@ -373,23 +396,31 @@ def test_restricted_access_gate_and_health_exemption(tmp_path: Path) -> None:
         # Health check always stays reachable for Render probes
         assert client.get("/api/v1/health").status_code == 200
 
-        # Unauthenticated requests receive minimal 401
+        # Unauthenticated requests receive minimal 401 with no-store & no-referrer
         r_unauth = client.get("/")
         assert r_unauth.status_code == 401
         assert r_unauth.json()["code"] == "ACCESS_RESTRICTED"
+        assert r_unauth.headers.get("cache-control") == "no-store"
+        assert r_unauth.headers.get("referrer-policy") == "no-referrer"
         assert client.get("/api/v1/capabilities").status_code == 401
 
-        # Header token grants access
+        # Query-string tokens are intentionally rejected (prevents URL/log/referrer leakage)
+        assert client.get("/?access=preview_secret_123").status_code == 401
+
+        # Header token grants access (preferred for testing)
         r_hdr = client.get(
             "/api/v1/capabilities", headers={"X-DocMorph-Access": "preview_secret_123"}
         )
         assert r_hdr.status_code == 200
 
-        # Query handshake sets HttpOnly cookie and redirects cleanly without token in URL
-        r_redir = client.get("/?access=preview_secret_123", follow_redirects=False)
-        assert r_redir.status_code == 303
-        assert r_redir.headers["location"] == "/"
-        assert "httponly" in r_redir.headers.get("set-cookie", "").lower()
+        # JSON body login exchanges token for HttpOnly cookie (never in URL)
+        assert (
+            client.post("/api/v1/access/login", json={"token": "wrong"}).status_code == 401
+        )
+        r_login = client.post("/api/v1/access/login", json={"token": "preview_secret_123"})
+        assert r_login.status_code == 200
+        assert "httponly" in r_login.headers.get("set-cookie", "").lower()
+        assert r_login.headers.get("cache-control") == "no-store"
 
         # Subsequent request succeeds via cookie
         r_cookie = client.get("/")

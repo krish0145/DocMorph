@@ -158,18 +158,30 @@ def validate_docx_archive_safety(
         ) from exc
 
 
-def validate_tiff_safety(file_path: Path) -> None:
-    """Defense-in-depth guard rejecting signed 32-bit mode-I TIFFs (CVE-2026-137940)."""
+_BLOCKED_TIFF_MODES = {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}
+
+
+def validate_tiff_safety(file_path: Path, *, max_frames: int = 64) -> None:
+    """Defense-in-depth guard rejecting signed 32-bit mode-I TIFFs (CVE-2026-137940).
+
+    Inspects EVERY frame up to max_frames and rejects TIFFs exceeding max_frames
+    so unchecked trailing frames cannot bypass validation.
+    """
     from PIL import Image
 
-    blocked_modes = {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}
     try:
         with Image.open(file_path) as im:
-            n_frames = min(int(getattr(im, "n_frames", 1) or 1), 64)
+            n_frames = int(getattr(im, "n_frames", 1) or 1)
+            if n_frames > max_frames:
+                raise ValidationError(
+                    f"Multi-page TIFF exceeds maximum supported frame count ({max_frames}).",
+                    code="TOO_MANY_TIFF_FRAMES",
+                    recovery_hint="Split the TIFF into smaller files or convert to PDF first.",
+                )
             for idx in range(n_frames):
                 if n_frames > 1:
                     im.seek(idx)
-                if im.mode in blocked_modes:
+                if im.mode in _BLOCKED_TIFF_MODES:
                     raise ValidationError(
                         "Signed 32-bit integer TIFF images are not supported for security reasons.",
                         code="UNSAFE_TIFF_FORMAT",

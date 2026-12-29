@@ -77,9 +77,18 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 ## 3. Restricted Initial Testing & Safe Proxy-Header Check
 
 1. Confirm Render marks the service **Live** (health check `/api/v1/health` returns `200`).
-2. Confirm restricted access gate works:
-   - Open `https://<your-app>.onrender.com/` → must show **HTTP `401`** (`ACCESS_RESTRICTED`).
-   - Open `https://<your-app>.onrender.com/?access=<ACCESS-token>` → redirects to `/` cleanly and sets an `HttpOnly; Secure; SameSite=Lax` cookie!
+2. Confirm restricted access gate works (**header / JSON-body auth only — query-string `?access=` tokens are rejected to prevent URL, log, history, and Referer leakage!**):
+   - Open `https://<your-app>.onrender.com/` → must show **HTTP `401`** (`ACCESS_RESTRICTED`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`).
+   - Confirm `https://<your-app>.onrender.com/?access=<ACCESS-token>` is **also rejected with `401`**.
+   - **Preferred API/CLI check (header-based):**
+     ```powershell
+     curl.exe -s -H "X-DocMorph-Access: <ACCESS-token>" "https://<your-app>.onrender.com/api/v1/capabilities"
+     ```
+   - **Optional browser session exchange (JSON POST body, never URL):**
+     ```powershell
+     curl.exe -s -c gate.cookies -X POST -H "Content-Type: application/json" -d '{"token":"<ACCESS-token>"}' "https://<your-app>.onrender.com/api/v1/access/login"
+     ```
+     (Or use a browser extension such as ModHeader to send `X-DocMorph-Access: <ACCESS-token>` during private preview testing.)
 3. Verify Render's actual trusted-proxy header shape (returns **no raw IPs, tokens, or secrets**):
    ```powershell
    curl.exe -s -H "X-DocMorph-Access: <ACCESS-token>" -H "X-DocMorph-Diag-Token: <DIAG-token>" "https://<your-app>.onrender.com/api/v1/diagnostics/proxy"
