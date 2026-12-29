@@ -158,6 +158,47 @@ def validate_docx_archive_safety(
         ) from exc
 
 
+def validate_tiff_safety(file_path: Path) -> None:
+    """Defense-in-depth guard rejecting signed 32-bit mode-I TIFFs (CVE-2026-137940)."""
+    from PIL import Image
+
+    blocked_modes = {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}
+    try:
+        with Image.open(file_path) as im:
+            n_frames = min(int(getattr(im, "n_frames", 1) or 1), 64)
+            for idx in range(n_frames):
+                if n_frames > 1:
+                    im.seek(idx)
+                if im.mode in blocked_modes:
+                    raise ValidationError(
+                        "Signed 32-bit integer TIFF images are not supported for security reasons.",
+                        code="UNSAFE_TIFF_FORMAT",
+                        recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
+                    )
+                tags = getattr(im, "tag_v2", None)
+                if tags is not None:
+                    bps = tags.get(258)  # BitsPerSample
+                    sfmt = tags.get(339)  # SampleFormat (2 = signed two's complement integer)
+                    bps_vals = bps if isinstance(bps, tuple) else (bps,)
+                    sfmt_vals = sfmt if isinstance(sfmt, tuple) else (sfmt,)
+                    has_32bit = any(isinstance(v, int) and v >= 32 for v in bps_vals)
+                    has_signed_int = any(v == 2 for v in sfmt_vals)
+                    if has_32bit and has_signed_int:
+                        raise ValidationError(
+                            "Signed 32-bit integer TIFF images are not supported "
+                            "for security reasons.",
+                            code="UNSAFE_TIFF_FORMAT",
+                            recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
+                        )
+    except ValidationError:
+        raise
+    except Exception as exc:
+        raise ValidationError(
+            "The file is not a valid TIFF image.",
+            code="CORRUPTED_TIFF",
+        ) from exc
+
+
 def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     """Inspect magic bytes so spoofed extensions are rejected."""
     with file_path.open("rb") as handle:
@@ -195,6 +236,7 @@ def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     elif expected_ext in {".tif", ".tiff"}:
         if not header.startswith((b"II*\x00", b"MM\x00*")):
             raise ValidationError("Invalid TIFF image signature.", code="INVALID_SIGNATURE")
+        validate_tiff_safety(file_path)
     elif expected_ext == ".webp":
         if not (header.startswith(b"RIFF") and header[8:12] == b"WEBP"):
             raise ValidationError("Invalid WEBP image signature.", code="INVALID_SIGNATURE")

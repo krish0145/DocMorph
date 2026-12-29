@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -11,7 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
@@ -151,6 +152,50 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def access_gate_middleware(request: Request, call_next):
+        """Optional restricted-preview gate (enabled only when DOCMORPH_ACCESS_GATE_TOKEN set)."""
+        expected = settings.access_gate_token.strip()
+        if not expected:
+            return await call_next(request)
+
+        path = request.url.path
+        if path == f"{settings.api_prefix}/health" or request.method == "OPTIONS":
+            return await call_next(request)
+
+        # One-time URL token handshake: sets HttpOnly cookie and strips token from URL bar
+        query_token = request.query_params.get("access", "")
+        if query_token and secrets.compare_digest(query_token, expected):
+            target = path or "/"
+            redir = RedirectResponse(url=target, status_code=303)
+            redir.set_cookie(
+                key=settings.access_gate_cookie_name,
+                value=expected,
+                httponly=True,
+                samesite="lax",
+                secure=settings.cookie_secure,
+                path="/",
+            )
+            return redir
+
+        header_token = request.headers.get("x-docmorph-access", "")
+        cookie_token = request.cookies.get(settings.access_gate_cookie_name, "")
+        if (header_token and secrets.compare_digest(header_token, expected)) or (
+            cookie_token and secrets.compare_digest(cookie_token, expected)
+        ):
+            return await call_next(request)
+
+        return JSONResponse(
+            status_code=401,
+            content={
+                "code": "ACCESS_RESTRICTED",
+                "message": "Restricted preview deployment. A valid access token is required.",
+                "recovery_hint": (
+                    "Open the preview URL with ?access=<token> or pass X-DocMorph-Access."
+                ),
+            },
+        )
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):

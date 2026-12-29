@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ipaddress
+import secrets
 import time
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 from app.core.format_manager import build_compatibility_matrix
 from app.schemas.common import (
@@ -125,4 +128,79 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
         tools=_build_tool_catalog(deps),
         compatibility=build_compatibility_matrix(settings),
         notes=notes,
+    )
+
+
+@router.get(
+    "/diagnostics/proxy",
+    include_in_schema=False,
+    summary="Opt-in non-sensitive proxy header shape diagnostic",
+)
+async def proxy_header_diagnostics(request: Request) -> JSONResponse:
+    """Verify reverse-proxy header topology without returning raw IPs, tokens, or PII."""
+    settings = request.app.state.settings
+    if not settings.enable_proxy_diagnostics or not settings.diag_token:
+        return JSONResponse(
+            status_code=404,
+            content={"code": "NOT_FOUND", "message": "API endpoint not found."},
+        )
+    supplied = request.headers.get("x-docmorph-diag-token", "")
+    if not supplied or not secrets.compare_digest(supplied, settings.diag_token):
+        return JSONResponse(
+            status_code=404,
+            content={"code": "NOT_FOUND", "message": "API endpoint not found."},
+        )
+
+    def _valid_ip(val: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+        try:
+            return ipaddress.ip_address(val.strip())
+        except ValueError:
+            return None
+
+    true_client = request.headers.get("true-client-ip", "").strip()
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    xff_parts = [p.strip() for p in xff.split(",") if p.strip()] if xff else []
+    fwd_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
+    if fwd_proto not in {"http", "https"}:
+        fwd_proto = ""
+
+    selected_source = "socket"
+    selected_ip = _valid_ip(request.client.host) if request.client and request.client.host else None
+    if settings.trust_proxy_headers:
+        if true_client and _valid_ip(true_client):
+            selected_source = "true-client-ip"
+            selected_ip = _valid_ip(true_client)
+        elif cf_ip and _valid_ip(cf_ip):
+            selected_source = "cf-connecting-ip"
+            selected_ip = _valid_ip(cf_ip)
+        elif xff_parts:
+            idx = (
+                -settings.trusted_proxy_hops
+                if settings.trusted_proxy_hops > 0 and len(xff_parts) >= settings.trusted_proxy_hops
+                else 0
+            )
+            cand = _valid_ip(xff_parts[idx])
+            if cand:
+                selected_source = "x-forwarded-for"
+                selected_ip = cand
+        elif real_ip and _valid_ip(real_ip):
+            selected_source = "x-real-ip"
+            selected_ip = _valid_ip(real_ip)
+
+    return JSONResponse(
+        content={
+            "deployment_mode": settings.deployment_mode,
+            "trust_proxy_headers": settings.trust_proxy_headers,
+            "trusted_proxy_hops": settings.trusted_proxy_hops,
+            "selected_source": selected_source,
+            "ip_version": selected_ip.version if selected_ip else None,
+            "has_true_client_ip": bool(true_client and _valid_ip(true_client)),
+            "has_cf_connecting_ip": bool(cf_ip and _valid_ip(cf_ip)),
+            "has_x_forwarded_for": bool(xff_parts),
+            "xff_hop_count": len(xff_parts),
+            "has_x_real_ip": bool(real_ip and _valid_ip(real_ip)),
+            "forwarded_proto": fwd_proto,
+        }
     )

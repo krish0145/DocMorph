@@ -173,4 +173,13 @@
 - [x] **Phase 7C.2:** Return explicit `404` for disabled `/docs`/`/redoc`/`/openapi.json` in SPA fallback, add `tini` PID 1 to `Dockerfile`, fix `_check_orphans` self-match + `chk_posix_killpg` zombie reaping check, verify `0`-byte temp cleanup across uploads/documents/jobs (`74/74` pytest, Ruff, build `6.01s`)
 - [x] Cloud Docker Validation #3 passed all infra, security, lifecycle & cleanup checks (`185.6 MiB / 512 MiB`, `OOMKilled: False`, `0` orphans, `0` zombies, `0 B` temp)
 - [x] **Phase 7C.3:** Accurate remaining-window `Retry-After`, dedicated bounded `job_status` bucket (`60/min`), adaptive polling & bounded `429` recovery in frontend (`api.ts`, `useJobMonitor.ts`) and `scripts/cloud_smoke_test.py` (`75/75` pytest, Ruff, build `6.64s`)
-- [ ] Verify two independent constrained runs (Validation #4 automatic + #5 manual `workflow_dispatch`) pass 100% green before Phase 7D
+- [x] Two independent constrained runs (**Validation #4 & #5** on `b7e2533`) passed 100% green under `512 MiB` / no extra swap / `0.1 CPU`
+
+### 7D — Render Free Deployment Preparation (Local Only)
+- [x] Record Validation #4 & #5 results in continuity & validation docs
+- [x] Add defense-in-depth `validate_tiff_safety()` rejecting signed 32-bit mode-`I` TIFFs (`CVE-2026-137940` interim mitigation; `13.0.0` still latest on PyPI)
+- [x] Add opt-in non-sensitive `GET /api/v1/diagnostics/proxy` (disabled by default; token-protected)
+- [x] Add optional restricted-preview access gate (`DOCMORPH_ACCESS_GATE_TOKEN`; `/api/v1/health` exempted)
+- [x] Update `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `autoDeploy: false`) and write `RENDER_DEPLOYMENT_GUIDE.md`
+- [x] Verify full backend `pytest` (`78` tests), Ruff, `pip check`, frontend build, and `render.yaml` YAML check
+- [ ] **Owner approval:** Push `feature/cloud-deployment`, create restricted Render Free preview, verify live proxy headers & tools, then decide when to open public access

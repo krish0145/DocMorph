@@ -338,6 +338,112 @@ def test_accurate_retry_after_and_job_status_bucket_recovery(tmp_path: Path) -> 
         assert ra.isdigit() and 1 <= int(ra) <= 60
 
 
+def test_tiff_cve_2026_137940_defense_in_depth(tmp_path: Path) -> None:
+    from app.core.exceptions import ValidationError
+    from app.core.security import validate_file_signature
+    from PIL import Image
+
+    # Standard 8-bit RGB TIFF passes normally
+    rgb_path = tmp_path / "normal.tiff"
+    Image.new("RGB", (16, 16), color=(10, 20, 30)).save(rgb_path, format="TIFF")
+    validate_file_signature(rgb_path, ".tiff")
+
+    # Signed 32-bit mode-I TIFF (CVE-2026-137940 vector) is blocked
+    mode_i_path = tmp_path / "signed32.tiff"
+    im = Image.new("I", (4, 4))
+    im.putpixel((0, 0), -2147483648)
+    im.save(mode_i_path, format="TIFF")
+    with pytest.raises(ValidationError) as exc_info:
+        validate_file_signature(mode_i_path, ".tiff")
+    assert exc_info.value.code == "UNSAFE_TIFF_FORMAT"
+
+
+def test_restricted_access_gate_and_health_exemption(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html><body>DocMorph Preview</body></html>", encoding="utf-8")
+
+    settings = _cloud_settings(
+        tmp_path,
+        frontend_dist_dir=str(dist),
+        access_gate_token="preview_secret_123",
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        # Health check always stays reachable for Render probes
+        assert client.get("/api/v1/health").status_code == 200
+
+        # Unauthenticated requests receive minimal 401
+        r_unauth = client.get("/")
+        assert r_unauth.status_code == 401
+        assert r_unauth.json()["code"] == "ACCESS_RESTRICTED"
+        assert client.get("/api/v1/capabilities").status_code == 401
+
+        # Header token grants access
+        r_hdr = client.get(
+            "/api/v1/capabilities", headers={"X-DocMorph-Access": "preview_secret_123"}
+        )
+        assert r_hdr.status_code == 200
+
+        # Query handshake sets HttpOnly cookie and redirects cleanly without token in URL
+        r_redir = client.get("/?access=preview_secret_123", follow_redirects=False)
+        assert r_redir.status_code == 303
+        assert r_redir.headers["location"] == "/"
+        assert "httponly" in r_redir.headers.get("set-cookie", "").lower()
+
+        # Subsequent request succeeds via cookie
+        r_cookie = client.get("/")
+        assert r_cookie.status_code == 200
+        assert "DocMorph Preview" in r_cookie.text
+
+
+def test_opt_in_proxy_diagnostics_never_leaks_raw_values(tmp_path: Path) -> None:
+    # Disabled by default -> 404
+    off_app = create_app(_cloud_settings(tmp_path / "off"))
+    with TestClient(off_app) as client:
+        assert client.get("/api/v1/diagnostics/proxy").status_code == 404
+
+    # Enabled with diag token -> 404 on missing/wrong token, safe metadata only on valid token
+    on_app = create_app(
+        _cloud_settings(
+            tmp_path / "on",
+            enable_proxy_diagnostics=True,
+            diag_token="diag_secret_xyz",
+        )
+    )
+    with TestClient(on_app) as client:
+        assert client.get("/api/v1/diagnostics/proxy").status_code == 404
+        assert (
+            client.get(
+                "/api/v1/diagnostics/proxy", headers={"X-DocMorph-Diag-Token": "wrong"}
+            ).status_code
+            == 404
+        )
+        res = client.get(
+            "/api/v1/diagnostics/proxy",
+            headers={
+                "X-DocMorph-Diag-Token": "diag_secret_xyz",
+                "True-Client-IP": "198.51.100.42",
+                "CF-Connecting-IP": "198.51.100.42",
+                "X-Forwarded-For": "198.51.100.42, 172.71.10.2, 10.0.0.5",
+                "X-Forwarded-Proto": "https",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["selected_source"] == "true-client-ip"
+        assert body["has_true_client_ip"] is True
+        assert body["has_cf_connecting_ip"] is True
+        assert body["xff_hop_count"] == 3
+        assert body["forwarded_proto"] == "https"
+        assert body["ip_version"] == 4
+        # Raw IP addresses and secrets must never appear in the diagnostic response
+        raw_text = res.text
+        assert "198.51.100.42" not in raw_text
+        assert "172.71.10.2" not in raw_text
+        assert "diag_secret_xyz" not in raw_text
+
+
 def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:
     scope = {
         "type": "http",

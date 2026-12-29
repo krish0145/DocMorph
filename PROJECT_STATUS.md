@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-29 (Phase 7C.3 rate-limit recovery & validation reliability on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-29 (Phase 7D Render Free deployment preparation on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C.3 Complete** (Run #3 verified **`185.6 MiB / 512 MiB`**, `OOMKilled: False`, `0` live orphans, `0` zombies, `0 B` temp storage, `/docs` `404` PASS, POSIX `os.killpg` PASS; fixed `0.5s` polling `429` exhaustion with accurate `Retry-After`, dedicated bounded `job_status` bucket, adaptive polling & bounded `429` recovery in frontend & smoke tests; **`75/75` pytest green**; awaiting Cloud Docker Validation #4 & #5). See [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7D Complete locally** (Validation **#4 & #5 passed 100% green** on `b7e2533` under `512 MiB` / no extra swap / `0.1 CPU`; added signed 32-bit mode-`I` TIFF guard for `CVE-2026-137940`, opt-in non-sensitive proxy diagnostics, optional restricted-preview access gate, updated `render.yaml`, and wrote [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md)). **No push or deployment performed yet.** See [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

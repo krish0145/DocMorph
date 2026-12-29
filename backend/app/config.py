@@ -112,6 +112,12 @@ class Settings(BaseSettings):
     # Security
     cookie_secure: bool = False
     session_cookie_name: str = "docmorph_session"
+    # Optional restricted-preview access gate (empty = disabled)
+    access_gate_token: str = ""
+    access_gate_cookie_name: str = "docmorph_gate"
+    # Opt-in non-sensitive proxy header diagnostics (disabled by default; requires diag_token)
+    enable_proxy_diagnostics: bool = False
+    diag_token: str = ""
 
     @model_validator(mode="after")
     def _apply_cloud_profile_defaults(self) -> Settings:

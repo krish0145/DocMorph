@@ -5,6 +5,17 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7D (`feature/cloud-deployment`)
+
+### Added
+- Defense-in-depth `validate_tiff_safety()` (`backend/app/core/security.py`) rejecting signed 32-bit mode-`I` TIFFs (`UNSAFE_TIFF_FORMAT`) as an interim mitigation for `CVE-2026-137940` while `pillow 13.0.0` remains latest on PyPI.
+- Opt-in non-sensitive `GET /api/v1/diagnostics/proxy` (`system.py`), disabled by default and gated by `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` + `DOCMORPH_DIAG_TOKEN`, returning header-presence metadata without raw IPs, tokens, or PII.
+- Optional restricted-preview access gate (`DOCMORPH_ACCESS_GATE_TOKEN` in `main.py`, `/api/v1/health` exempted) supporting `X-DocMorph-Access` header and one-time `/?access=<token>` `303` cookie handshake.
+- `RENDER_DEPLOYMENT_GUIDE.md` with step-by-step Render Free setup, staging verification, and go-public checklists; updated `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `DOCMORPH_RATE_LIMIT_JOB_STATUS_PER_MINUTE="60"`).
+
+### Verified
+- Recorded two independent green constrained Docker validation runs (**#4 & #5** on `b7e2533`, `512 MiB` RAM / no extra swap / `0.1 CPU`).
+
 ## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
 
 ### Fixed (Phase 7C.3)
