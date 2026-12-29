@@ -14,10 +14,26 @@ This report strictly distinguishes **tests executed locally on Windows**, **GitH
 | `npm audit` | **Yes (local)** | **`0 vulnerabilities`** | Windows 11 |
 | `pip-audit --format json` | **Yes (local)** | **`1` unpatched upstream** (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`) | Windows 11 |
 | Workflow YAML & smoke script AST checks | **Yes (local)** | **Passed** (`cloud-validation.yml`, `render.yaml`, `cloud_smoke_test.py` + embedded scripts) | Windows 11 |
-| **Cloud Docker Validation #1 (`1a3e1ff`)** | **Yes (GitHub Actions)** | **11 / 12 tools passed**; peak container memory **`174.1 MB / 512 MB`**; Tool 4 failed with `KeyError: 'output_pages'`, Tool 5 logged `Nonep` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
-| **Cloud Docker Validation #2 (Phase 7C.1 fix)** | **Pending run** | Triggered by pushing the Phase 7C.1 commit to `origin/feature/cloud-deployment` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
+| **Cloud Docker Validation #1 (`1a3e1ff`)** | **Yes (GitHub Actions)** | **11 / 12 tools passed**; peak **`174.1 MB / 512 MB`**; Tool 4 `KeyError: 'output_pages'`, Tool 5 `Nonep` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
+| **Cloud Docker Validation #2 (`57a644c`)** | **Yes (GitHub Actions)** | **12 / 12 tools passed** (`startup: 12.03s`, `baseline: 81.6 MiB`, `peak: 173.4 MiB / 512 MiB`, `OOMKilled: False`, `UID: 10001`); 2 infra checks failed (`/docs` `200`, `chk_posix_killpg`), `1` self-matched orphan reported, `153,452 B` completed job outputs remained | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
+| **Cloud Docker Validation #3 (Phase 7C.2 fix)** | **Pending run** | Triggered by pushing Phase 7C.2 commit to `origin/feature/cloud-deployment` | `ubuntu-latest` (`512m`, no extra swap, `0.1 CPU`) |
 
-> **Artifact access note:** This sandbox cannot download authenticated GitHub Actions artifacts directly, so the Phase 7C.1 audit inspected the reported failures directly against the backend services and smoke test source. After Validation #2 runs, inspect its summary/artifact on GitHub Actions to verify 12/12 tools pass with `OOMKilled=false` and zero orphaned processes.
+> **Artifact access note:** This sandbox cannot download authenticated GitHub Actions artifacts directly, so Run #2 was diagnosed from the exact reported metrics/failures and repository source code. Inspect Run #3's summary and `cloud-validation-report` artifact on GitHub Actions to verify 100% green checks.
+
+## 1B. Phase 7C.2 Root Causes & Fixes
+1. **`/docs` returned `200` in cloud mode (`backend/app/main.py`):**
+   - FastAPI properly disabled `/docs`, `/redoc`, and `/openapi.json` (`docs_url=None`), so the SPA catch-all fallback swallowed `/docs` and served `index.html` (`200`).
+   - Fix: `serve_spa` now returns explicit `404` JSON (`NOT_FOUND`) for `/docs`, `/docs/*`, `/redoc`, `/redoc/*`, and `/openapi.json` when `not settings.enable_api_docs`. Local mode (`enable_api_docs=True`) preserves full Swagger/ReDoc/OpenAPI (regression-tested with `dist` mounted!).
+2. **`Orphaned subprocesses: 1` & `chk_posix_killpg` failure (`Dockerfile`, `security.py`, `cloud_smoke_test.py`):**
+   - **Self-match bug:** `_check_orphans` scanned `/proc/*/cmdline` for `soffice`/`tesseract` without excluding its own PID — matching its own `python -c` invocation!
+   - **Zombie reaping bug:** Under PID 1 `uvicorn` (without an init process), killed grandchildren reparented to PID 1 remained as `<defunct>` zombies (`State: Z`), and `os.kill(cpid, 0)` still returns `0` for zombies. In addition, `timeout=1` was tight under `0.1 CPU`.
+   - Fix: Installed **`tini`** as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`) in `Dockerfile`, hardened `ProcessLookupError`/`OSError` handling in `run_safe_subprocess`, excluded self/parent/PID 1 in `_check_orphans` while separating live orphans vs zombies via `/proc/<pid>/stat`, and updated `chk_posix_killpg` to use `timeout=3` and poll `/proc/{cpid}/stat` for complete reaping with full PID/PPID/PGID/state diagnostics.
+3. **`Temporary directory after cleanup: 153,452 bytes` (`cloud_smoke_test.py`):**
+   - The smoke script deleted uploaded `documents/` but did **not** delete completed `jobs/` output files (intentionally retained for the 15-minute `output_ttl_seconds` download window).
+   - Fix: Track every created `job_id`, report `/tmp/docmorph_runtime/` breakdown (`uploads/`, `documents/`, `jobs/` file counts & byte sizes) before and after cleanup, delete all test jobs explicitly, and assert **`0` leaked bytes**. Added regression test `test_failed_and_timed_out_jobs_remove_temp_files` proving failed and timed-out jobs immediately delete their `work_dir`.
+4. **Remaining production security caveats:**
+   - **Pillow `CVE-2026-137940`:** Still unpatched on PyPI (`13.0.0` latest). Zero `ImageMath` references across DocMorph and installed dependencies reduce exposure, but this does not replace an upstream patch.
+   - **Render trusted-proxy behavior:** Synthetic `True-Client-IP` / `X-Forwarded-For` tests verify code logic, not Render's live edge topology. After deploying in Phase 7D, verify actual incoming headers (`True-Client-IP`, `CF-Connecting-IP`, `X-Forwarded-For`) on a real Render Free instance before relying on IP rate limiting against abuse.
 
 ## 1A. Phase 7C.1 Root Cause & Strengthened Smoke Validation
 Both Run #1 anomalies were **smoke-test response-field mismatches**, not backend application defects:

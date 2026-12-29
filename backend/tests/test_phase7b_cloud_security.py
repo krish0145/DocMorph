@@ -233,6 +233,70 @@ def test_same_origin_spa_serving_and_api_404(tmp_path: Path) -> None:
         assert missing_api.status_code == 404
         assert missing_api.json()["code"] == "NOT_FOUND"
 
+        # Disabled OpenAPI docs must return explicit 404 JSON, never SPA index.html
+        for docs_path in ("/docs", "/docs/", "/docs/oauth2-redirect", "/redoc", "/openapi.json"):
+            res = client.get(docs_path)
+            assert res.status_code == 404, f"{docs_path} returned {res.status_code}"
+            assert "DocMorph SPA" not in res.text
+            assert res.json()["code"] == "NOT_FOUND"
+
+    # Local mode with SPA dist mounted must still serve actual Swagger/OpenAPI docs
+    local_settings = Settings(
+        env="test",
+        deployment_mode="local",
+        frontend_dist_dir=str(dist),
+        temp_dir=str(tmp_path / "local_spa"),
+    )
+    local_app = create_app(local_settings)
+    with TestClient(local_app) as client:
+        docs_res = client.get("/docs")
+        assert docs_res.status_code == 200
+        assert "swagger-ui" in docs_res.text.lower()
+        assert client.get("/redoc").status_code == 200
+        assert client.get("/openapi.json").status_code == 200
+
+
+def test_failed_and_timed_out_jobs_remove_temp_files(tmp_path: Path) -> None:
+    import time
+
+    from app.core.exceptions import ValidationError
+    from app.core.job_manager import JobStatus
+
+    settings = _cloud_settings(tmp_path, job_timeout_seconds=1)
+    fm = FileManager(settings)
+    fm.ensure_directories()
+    jm = JobManager(settings, fm)
+    try:
+        def _fail_task(rec) -> None:
+            (rec.work_dir / "temp_fail.bin").write_bytes(b"secret_temp")
+            raise ValidationError("synthetic fail")
+
+        def _timeout_task(rec) -> None:
+            (rec.work_dir / "temp_timeout.bin").write_bytes(b"secret_temp")
+            rec.timeout_seconds = 0.05
+            time.sleep(0.12)
+            rec.check_cancelled()
+
+        j_fail = jm.create_job(session_owner="s1", operation="compress-pdf")
+        j_to = jm.create_job(session_owner="s1", operation="compress-pdf")
+        jm.submit_job(j_fail, _fail_task)
+        jm.submit_job(j_to, _timeout_task)
+
+        deadline = time.time() + 10.0
+        while time.time() < deadline and (
+            j_fail.status != JobStatus.FAILED or j_to.status != JobStatus.FAILED
+        ):
+            time.sleep(0.05)
+
+        assert j_fail.status == JobStatus.FAILED
+        assert j_to.status == JobStatus.FAILED
+        assert j_to.error_code == "PROCESSING_TIMEOUT"
+        assert not j_fail.work_dir.exists()
+        assert not j_to.work_dir.exists()
+        assert fm.get_runtime_used_bytes() == 0
+    finally:
+        jm.shutdown()
+
 
 def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:
     scope = {

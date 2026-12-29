@@ -103,6 +103,7 @@ class HttpSession:
         self.client_ip = client_ip
         self.cookie_header = ""
         self.last_set_cookie = ""
+        self.created_job_ids: list[str] = []
 
     def request(
         self,
@@ -170,6 +171,8 @@ class HttpSession:
         return doc
 
     def wait_job(self, job_id: str, timeout: float = 150.0) -> dict[str, Any]:
+        if job_id not in self.created_job_ids:
+            self.created_job_ids.append(job_id)
         deadline = time.time() + timeout
         while time.time() < deadline:
             status, _h, data = self.get_json(f"/api/v1/jobs/{job_id}")
@@ -290,48 +293,68 @@ def _check_oom(container: str) -> bool:
     return res.stdout.strip().lower() == "true"
 
 
-def _check_orphans(container: str) -> list[str]:
-    res = _run_cmd(
-        [
-            "docker",
-            "exec",
-            container,
-            "python",
-            "-c",
-            (
-                "import pathlib; procs=[]; "
-                "[procs.append(f'{p.name}:{(p/\"cmdline\").read_bytes().replace(b\"\\x00\",b\" \").decode(\"utf-8\",\"replace\").strip()}') "
-                "for p in pathlib.Path('/proc').iterdir() if p.name.isdigit() and (p/'cmdline').exists() "
-                "and any(k in (p/'cmdline').read_bytes().lower() for k in [b'soffice', b'tesseract'])]; "
-                "print('\\n'.join(procs))"
-            ),
-        ],
-        timeout=15,
+def _check_orphans(container: str) -> dict[str, list[dict[str, Any]]]:
+    """Scan /proc excluding self and parent; separate live orphans from zombies."""
+    code = (
+        "import json, os, pathlib\n"
+        "self_pids = {os.getpid(), os.getppid(), 1}\n"
+        "live, zombies = [], []\n"
+        "for p in pathlib.Path('/proc').iterdir():\n"
+        "    if not p.name.isdigit():\n"
+        "        continue\n"
+        "    pid = int(p.name)\n"
+        "    if pid in self_pids:\n"
+        "        continue\n"
+        "    try:\n"
+        "        raw_cmd = (p / 'cmdline').read_bytes().replace(b'\\x00', b' ').decode('utf-8', 'replace').strip()\n"
+        "        stat_txt = (p / 'stat').read_text(encoding='utf-8', errors='replace')\n"
+        "        rparen = stat_txt.rfind(')')\n"
+        "        fields = stat_txt[rparen + 2:].split()\n"
+        "        state = fields[0]\n"
+        "        ppid = int(fields[1])\n"
+        "        pgid = int(fields[2])\n"
+        "    except OSError:\n"
+        "        continue\n"
+        "    entry = {'pid': pid, 'ppid': ppid, 'pgid': pgid, 'state': state, 'cmd': raw_cmd[:120]}\n"
+        "    if state == 'Z':\n"
+        "        zombies.append(entry)\n"
+        "    elif any(k in raw_cmd.lower() for k in ('soffice', 'tesseract')):\n"
+        "        live.append(entry)\n"
+        "print(json.dumps({'live': live, 'zombies': zombies}))\n"
     )
-    return [ln for ln in res.stdout.splitlines() if ln.strip()]
+    res = _run_cmd(["docker", "exec", container, "python", "-c", code], timeout=15)
+    if res.returncode != 0:
+        return {"live": [{"error": res.stderr.strip()}], "zombies": []}
+    return json.loads(res.stdout)
 
 
-def _check_temp_bytes(container: str) -> int:
-    res = _run_cmd(
-        [
-            "docker",
-            "exec",
-            container,
-            "python",
-            "-c",
-            "import pathlib; r=pathlib.Path('/tmp/docmorph_runtime'); "
-            "print(sum(f.stat().st_size for f in r.rglob('*') if f.is_file()) if r.exists() else 0)",
-        ],
-        timeout=15,
+def _check_temp_breakdown(container: str) -> dict[str, dict[str, int]]:
+    """Return file counts and byte totals under uploads/, documents/, and jobs/."""
+    code = (
+        "import json, pathlib\n"
+        "root = pathlib.Path('/tmp/docmorph_runtime')\n"
+        "out = {}\n"
+        "for sub in ('uploads', 'documents', 'jobs'):\n"
+        "    d = root / sub\n"
+        "    if not d.exists():\n"
+        "        out[sub] = {'files': 0, 'bytes': 0}\n"
+        "        continue\n"
+        "    files = [f for f in d.rglob('*') if f.is_file()]\n"
+        "    out[sub] = {'files': len(files), 'bytes': sum(f.stat().st_size for f in files)}\n"
+        "out['total'] = {'files': sum(v['files'] for v in out.values()), 'bytes': sum(v['bytes'] for v in out.values())}\n"
+        "print(json.dumps(out))\n"
     )
-    try:
-        return int(res.stdout.strip())
-    except ValueError:
-        return -1
+    res = _run_cmd(["docker", "exec", container, "python", "-c", code], timeout=15)
+    if res.returncode != 0:
+        return {"total": {"files": -1, "bytes": -1}}
+    return json.loads(res.stdout)
 
 
 def _write_summary(report: dict[str, Any], json_out: Path) -> None:
     json_out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    orphans = report["orphans_after"]
+    live_orphans = orphans.get("live", [])
+    zombies = orphans.get("zombies", [])
     lines = [
         "# DocMorph Cloud Validation Report (512 MB RAM / 0.1 CPU)",
         "",
@@ -340,8 +363,10 @@ def _write_summary(report: dict[str, Any], json_out: Path) -> None:
         f"- **Baseline memory:** `{report['baseline_mem_mb']:.1f} MiB`",
         f"- **Peak memory:** `{report['overall_peak_mem_mb']:.1f} MiB` / `512 MiB`",
         f"- **OOM killed:** `{report['oom_killed']}`",
-        f"- **Orphaned subprocesses after run:** `{len(report['orphans_after'])}`",
-        f"- **Temp dir after cleanup:** `{report['temp_bytes_after']}` bytes",
+        f"- **Live orphaned subprocesses (`soffice`/`tesseract`):** `{len(live_orphans)}`",
+        f"- **Zombie processes (`State: Z`):** `{len(zombies)}`",
+        f"- **Temp dir before explicit cleanup:** `{report['temp_before_cleanup']}`",
+        f"- **Temp dir after explicit cleanup:** `{report['temp_after_cleanup']}`",
         "",
         "| Check | Status | Duration (s) | Peak Mem (MiB) | Detail |",
         "| :--- | :--- | ---: | ---: | :--- |",
@@ -352,6 +377,8 @@ def _write_summary(report: dict[str, Any], json_out: Path) -> None:
             f"| {item['name']} | **{status_badge}** | {item['duration_s']:.2f} | "
             f"{item['peak_mem_mb']:.1f} | {item['detail']} |"
         )
+    if live_orphans or zombies:
+        lines.extend(["", "### Remaining Processes", f"```json\n{json.dumps(orphans, indent=2)}\n```"])
     summary_text = "\n".join(lines) + "\n"
     print(summary_text)
     gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -454,9 +481,11 @@ def main() -> int:
             assert st_spa == 200 and b"<!doctype html>" in raw_spa.lower()
             st_404, _h3, body_404 = s_infra.get_json("/api/v1/does-not-exist")
             assert st_404 == 404 and body_404.get("code") == "NOT_FOUND"
-            st_docs, _h4, _b4 = s_infra.request("GET", "/docs")
-            assert st_docs == 404, f"/docs should be disabled in cloud mode (got {st_docs})"
-            return "SPA+HSTS+CSP+404 OK"
+            for doc_path in ("/docs", "/docs/", "/docs/oauth2-redirect", "/redoc", "/openapi.json"):
+                st_d, _hd, raw_d = s_infra.request("GET", doc_path)
+                assert st_d == 404, f"{doc_path} should be 404 in cloud mode (got {st_d}, body={raw_d[:120]!r})"
+                assert b"<!doctype html>" not in raw_d.lower(), f"{doc_path} leaked SPA index.html"
+            return "SPA+HSTS+CSP+disabled docs 404 OK"
 
         def chk_caps_and_langs():
             st, _h, caps = s_infra.get_json("/api/v1/capabilities")
@@ -472,29 +501,42 @@ def main() -> int:
 
         def chk_posix_killpg():
             code = (
-                "import os, subprocess, sys, time\n"
+                "import os, pathlib, subprocess, sys, time\n"
                 "from app.core.security import run_safe_subprocess\n"
+                "def proc_state(pid):\n"
+                "    p = pathlib.Path(f'/proc/{pid}/stat')\n"
+                "    if not p.exists():\n"
+                "        return None\n"
+                "    txt = p.read_text(encoding='utf-8', errors='replace')\n"
+                "    rp = txt.rfind(')')\n"
+                "    f = txt[rp + 2:].split()\n"
+                "    return {'state': f[0], 'ppid': int(f[1]), 'pgid': int(f[2])}\n"
+                "pid1_cmd = pathlib.Path('/proc/1/cmdline').read_bytes().replace(b'\\x00', b' ').decode('utf-8', 'replace').strip()\n"
                 "script = 'import subprocess, sys, time; "
                 "c = subprocess.Popen([sys.executable, \"-c\", \"import time; time.sleep(30)\"]); "
                 "print(c.pid, flush=True); time.sleep(30)'\n"
                 "try:\n"
-                "    run_safe_subprocess([sys.executable, '-c', script], timeout=1)\n"
-                "    raise SystemExit(2)\n"
+                "    run_safe_subprocess([sys.executable, '-c', script], timeout=3)\n"
+                "    raise RuntimeError('Expected TimeoutExpired')\n"
                 "except subprocess.TimeoutExpired as exc:\n"
-                "    pid_text = (exc.output or '').strip().splitlines()\n"
-                "    if pid_text:\n"
-                "        cpid = int(pid_text[0])\n"
-                "        time.sleep(0.3)\n"
-                "        try:\n"
-                "            os.kill(cpid, 0)\n"
-                "            raise SystemExit(3)\n"
-                "        except OSError:\n"
-                "            pass\n"
-                "    print('TIMEOUT_KILLED_OK')\n"
+                "    lines = [ln.strip() for ln in (exc.output or '').splitlines() if ln.strip()]\n"
+                "    if not lines:\n"
+                "        raise RuntimeError(f'No grandchild PID emitted before timeout; stdout={exc.output!r} stderr={exc.stderr!r} pid1={pid1_cmd!r}')\n"
+                "    cpid = int(lines[0])\n"
+                "    info = proc_state(cpid)\n"
+                "    deadline = time.time() + 3.0\n"
+                "    while info is not None and time.time() < deadline:\n"
+                "        time.sleep(0.15)\n"
+                "        info = proc_state(cpid)\n"
+                "    if info is not None:\n"
+                "        raise RuntimeError(f'Grandchild pid={cpid} still present after killpg+3s: {info} pid1={pid1_cmd!r}')\n"
+                "    print(f'TIMEOUT_KILLED_REAPED_OK cpid={cpid} pid1={pid1_cmd}')\n"
             )
-            r = _run_cmd(["docker", "exec", args.container, "python", "-c", code], timeout=20)
-            assert r.returncode == 0 and "TIMEOUT_KILLED_OK" in r.stdout, r.stderr or r.stdout
-            return "POSIX killpg grandchild killed OK"
+            r = _run_cmd(["docker", "exec", args.container, "python", "-c", code], timeout=30)
+            assert r.returncode == 0 and "TIMEOUT_KILLED_REAPED_OK" in r.stdout, (
+                f"rc={r.returncode} stdout={r.stdout!r} stderr={r.stderr!r}"
+            )
+            return r.stdout.strip().splitlines()[-1]
 
         record("Security: Non-root user", chk_non_root)
         record("Infra: Same-origin SPA, HSTS, CSP & disabled /docs", chk_spa_and_headers)
@@ -755,7 +797,10 @@ def main() -> int:
         record("Tool 12: Live Preview (PDF + DOCX LO)", chk_tool12_live_preview)
         record("Concurrency: Simultaneous LO preview + job", chk_simultaneous_serialization)
 
-        # Clean up uploaded docs explicitly to verify immediate deletion
+        # Snapshot temp breakdown BEFORE explicit cleanup (expected completed job outputs)
+        report["temp_before_cleanup"] = _check_temp_breakdown(args.container)
+
+        # Clean up uploaded docs AND completed jobs explicitly to verify zero leaked temp bytes
         for sess, docs in [
             (s_tools_a, [doc_pdf_a, doc_docx_a, doc_ocr_a, doc_scan_a]),
             (s_tools_b, [doc_imgpdf_b, doc_pdf_b, doc_docx_b]),
@@ -763,16 +808,33 @@ def main() -> int:
         ]:
             for d in docs:
                 sess.request("DELETE", f"/api/v1/documents/{d['document_id']}")
+            for jid in sess.created_job_ids:
+                sess.request("DELETE", f"/api/v1/jobs/{jid}")
 
     sampler.stop()
     report["overall_peak_mem_mb"] = round(sampler.peak_mb, 1)
     report["oom_killed"] = _check_oom(args.container)
     report["orphans_after"] = _check_orphans(args.container)
-    report["temp_bytes_after"] = _check_temp_bytes(args.container)
+    report["temp_after_cleanup"] = _check_temp_breakdown(args.container)
+
+    temp_after_total = report["temp_after_cleanup"].get("total", {}).get("bytes", -1)
+    live_orphans = report["orphans_after"].get("live", [])
+    zombies = report["orphans_after"].get("zombies", [])
+
+    def chk_temp_zero():
+        assert temp_after_total == 0, f"Leaked temp bytes: {report['temp_after_cleanup']}"
+        return f"before={report['temp_before_cleanup'].get('total', {}).get('bytes')}B -> after=0B"
+
+    def chk_no_orphans_or_zombies():
+        assert not live_orphans and not zombies, f"Orphans/zombies remain: {report['orphans_after']}"
+        return "0 live orphans, 0 zombies"
+
+    record("Cleanup: Temporary storage reclaimed", chk_temp_zero)
+    record("Lifecycle: No orphan or zombie subprocesses", chk_no_orphans_or_zombies)
 
     _write_summary(report, Path(args.report))
     any_fail = any(not c["passed"] for c in checks)
-    if any_fail or report["oom_killed"] or report["orphans_after"]:
+    if any_fail or report["oom_killed"] or live_orphans or zombies or temp_after_total != 0:
         return 1
     return 0
 

@@ -169,4 +169,6 @@
 - [x] Verify locally (`73/73` pytest, Ruff, `pip check`, frontend build `7.11s`, YAML + AST checks) & write `CLOUD_VALIDATION_REPORT.md`
 - [x] Push `feature/cloud-deployment` to run Cloud Docker Validation #1 (11/12 tools passed; `174.1 MB / 512 MB` peak RAM)
 - [x] **Phase 7C.1:** Fix Remove Pages (`remaining_pages`) & Merge (`total_pages`) smoke-test mismatches, add real downloaded PDF content checks, add spoofed-XFF live rate-limit check, declare `DOCMORPH_TRUSTED_PROXY_HOPS="0"` (`73/73` pytest, Ruff, build `5.86s`)
-- [ ] Verify Cloud Docker Validation #2 completes 12/12 green (do NOT start Phase 7D automatically)
+- [x] Cloud Docker Validation #2 passed **12/12 tools** (`startup: 12.03s`, `peak: 173.4 MiB / 512 MiB`, `OOMKilled: False`, `UID: 10001`)
+- [x] **Phase 7C.2:** Return explicit `404` for disabled `/docs`/`/redoc`/`/openapi.json` in SPA fallback, add `tini` PID 1 to `Dockerfile`, fix `_check_orphans` self-match + `chk_posix_killpg` zombie reaping check, verify `0`-byte temp cleanup across uploads/documents/jobs (`74/74` pytest, Ruff, build `6.01s`)
+- [ ] Verify Cloud Docker Validation #3 completes 100% green (do NOT start Phase 7D automatically)

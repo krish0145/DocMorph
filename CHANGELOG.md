@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
 
+### Fixed (Phase 7C.2)
+- Explicit `404` JSON response for disabled `/docs`, `/docs/*`, `/redoc`, `/redoc/*`, and `/openapi.json` inside `serve_spa` (`main.py`) so SPA fallback never returns `200 index.html` in cloud mode; local-mode Swagger verified intact with SPA `dist` mounted.
+- Added **`tini`** as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`) in `Dockerfile` to reap reparented zombie descendants and forward `SIGTERM`; hardened `ProcessLookupError`/`OSError` handling in `run_safe_subprocess` (`security.py`).
+- Fixed `_check_orphans` self-match bug in `scripts/cloud_smoke_test.py` (excludes self/parent/PID 1, separates live orphans from zombies via `/proc/<pid>/stat`), updated `chk_posix_killpg` (`timeout=3` for `0.1 CPU`, polls `/proc/{cpid}/stat` for reaping with full diagnostics), and added explicit job deletion + `uploads/`/`documents/`/`jobs/` byte breakdown verifying `0` leaked bytes (Run #2's `153,452 B` were completed job outputs awaiting TTL expiration).
+- Added regression tests for disabled docs vs local Swagger with SPA mounted and failed/timed-out job temp cleanup (`74/74` backend pytest passing).
+
 ### Fixed (Phase 7C.1)
 - Fixed smoke-test response-field mismatches discovered in Cloud Docker Validation #1 (`11/12` passed, `174.1 MB / 512 MB` peak RAM): `page_remover.py` returns `remaining_pages` (not `output_pages`) and `pdf_merger.py` returns `total_pages` (not `output_pages`, which logged `Nonep`).
 - Strengthened `scripts/cloud_smoke_test.py` to download and inspect actual PDF bytes via PyMuPDF for Remove Pages (`Page 1` & `Page 3` retained, `Page 2` removed) and Merge Files (`5` pages with PDF + DOCX content), verify Split ZIP flags, and rotate spoofed `X-Forwarded-For` headers during live `429` rate-limit testing.

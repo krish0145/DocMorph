@@ -247,12 +247,21 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
         @app.get("/{full_path:path}", include_in_schema=False)
         async def serve_spa(full_path: str):
-            # Never swallow unknown API routes with index.html.
+            # Never swallow unknown API routes or disabled OpenAPI docs routes with index.html.
+            normalized = full_path.strip("/")
             api_prefix_bare = settings.api_prefix.lstrip("/")
-            if full_path == api_prefix_bare or full_path.startswith(f"{api_prefix_bare}/"):
+            if normalized == api_prefix_bare or normalized.startswith(f"{api_prefix_bare}/"):
                 return JSONResponse(
                     status_code=404,
                     content={"code": "NOT_FOUND", "message": "API endpoint not found."},
+                )
+            if not settings.enable_api_docs and (
+                normalized in {"docs", "redoc", "openapi.json"}
+                or normalized.startswith(("docs/", "redoc/"))
+            ):
+                return JSONResponse(
+                    status_code=404,
+                    content={"code": "NOT_FOUND", "message": "API documentation is disabled."},
                 )
             if full_path:
                 try:

@@ -37,6 +37,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Tesseract OCR (eng, hin, guj, osd), and Indic/Latin Unicode fonts.
 # Ghostscript is intentionally excluded per project decision.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+      tini \
       libreoffice-writer \
       libreoffice-core \
       tesseract-ocr \
@@ -79,6 +80,10 @@ EXPOSE 10000
 # Lightweight health check against FastAPI /api/v1/health using Python stdlib
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import os, urllib.request; port = os.environ.get('PORT', '10000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health', timeout=4)"
+
+# Use tini as PID 1 so timed-out/killed descendant subprocesses (e.g. soffice.bin)
+# are reaped promptly and SIGTERM forwards cleanly to Uvicorn.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 
 # Single Uvicorn worker (mandatory for 512 MB RAM tier) honoring provider $PORT
 # and trusting forwarded TLS headers from Render's ingress proxy.
