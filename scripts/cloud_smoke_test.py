@@ -170,17 +170,39 @@ class HttpSession:
             raise AssertionError(f"upload complete failed ({d_status}): {doc}")
         return doc
 
-    def wait_job(self, job_id: str, timeout: float = 150.0) -> dict[str, Any]:
+    def wait_job(self, job_id: str, timeout: float = 180.0) -> dict[str, Any]:
+        """Poll job status at a gentle backoff interval, honoring bounded HTTP 429 Retry-After."""
         if job_id not in self.created_job_ids:
             self.created_job_ids.append(job_id)
         deadline = time.time() + timeout
+        delay = 2.0
+        rate_limit_retries = 0
+        max_rate_limit_retries = 6
         while time.time() < deadline:
-            status, _h, data = self.get_json(f"/api/v1/jobs/{job_id}")
+            status, hdrs, data = self.get_json(f"/api/v1/jobs/{job_id}")
+            if status == 429:
+                rate_limit_retries += 1
+                if rate_limit_retries > max_rate_limit_retries:
+                    raise AssertionError(
+                        f"job poll exhausted {max_rate_limit_retries} HTTP 429 retries: {data}"
+                    )
+                raw_ra = hdrs.get("retry-after", "")
+                try:
+                    wait_sec = max(1, min(30, int(raw_ra)))
+                except ValueError:
+                    wait_sec = min(30, 2 ** rate_limit_retries)
+                remaining = deadline - time.time()
+                if remaining <= 0:
+                    break
+                time.sleep(min(wait_sec, remaining))
+                continue
             if status != 200:
                 raise AssertionError(f"job poll failed ({status}): {data}")
+            rate_limit_retries = 0
             if data.get("status") in {"completed", "failed", "cancelled", "expired"}:
                 return data
-            time.sleep(0.5)
+            time.sleep(delay)
+            delay = min(4.0, delay + 0.5)
         raise TimeoutError(f"Job {job_id} did not finish within {timeout}s")
 
 
@@ -600,10 +622,11 @@ def main() -> int:
                 )
                 hits.append(st)
                 if st == 429:
-                    assert hdrs.get("retry-after") == "60"
+                    ra = hdrs.get("retry-after", "")
+                    assert ra.isdigit() and 1 <= int(ra) <= 60, f"Invalid Retry-After: {ra!r}"
                     break
             assert 429 in hits, f"Expected 429 rate limit, got {hits}"
-            return f"429 triggered at req {len(hits)} (spoofed XFF blocked)"
+            return f"429 triggered at req {len(hits)}, Retry-After={ra}s (spoofed XFF blocked)"
 
         record("Security: Cookie flags, isolation, host & chunk cap", chk_secure_cookie_and_isolation)
         record("Security: Per-IP rate limiting (429)", chk_rate_limit)

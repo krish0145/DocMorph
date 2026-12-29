@@ -77,7 +77,8 @@ class RateLimitError(DocMorphError):
         self,
         message: str = "Too many requests. Please wait a moment and try again.",
         *,
-        recovery_hint: str | None = "Retry after 60 seconds.",
+        retry_after_seconds: int = 60,
+        recovery_hint: str | None = "Please wait before trying again.",
     ) -> None:
         super().__init__(
             message,
@@ -85,6 +86,7 @@ class RateLimitError(DocMorphError):
             status_code=429,
             recovery_hint=recovery_hint,
         )
+        self.retry_after_seconds = max(1, int(retry_after_seconds))
 
 
 class ServiceBusyError(DocMorphError):

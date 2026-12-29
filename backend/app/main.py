@@ -168,6 +168,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                         trusted_proxy_hops=settings.trusted_proxy_hops,
                     )
                     try:
+                        jobs_prefix = f"{settings.api_prefix}/jobs/"
                         if (
                             request.method == "POST"
                             and path == f"{settings.api_prefix}/uploads/init"
@@ -180,6 +181,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                             and not path.endswith("/cancel")
                         ):
                             limiter.check("jobs", ip, settings.rate_limit_jobs_per_minute)
+                        elif (
+                            request.method == "GET"
+                            and path.startswith(jobs_prefix)
+                            and "/" not in path[len(jobs_prefix) :]
+                        ):
+                            # Dedicated bounded bucket for read-only job status polling so
+                            # legitimate status checks never starve upload/download budgets.
+                            limiter.check(
+                                "job_status",
+                                ip,
+                                settings.rate_limit_job_status_per_minute,
+                            )
                         else:
                             limiter.check("api", ip, settings.rate_limit_api_per_minute)
                     except RateLimitError as exc:
@@ -190,7 +203,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                                 "message": exc.message,
                                 "recovery_hint": exc.recovery_hint,
                             },
-                            headers={"Retry-After": "60"},
+                            headers={"Retry-After": str(exc.retry_after_seconds)},
                         )
         return await call_next(request)
 

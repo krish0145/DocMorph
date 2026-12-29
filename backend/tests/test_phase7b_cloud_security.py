@@ -158,7 +158,8 @@ def test_rate_limiting_and_health_exemption(tmp_path: Path) -> None:
             headers=hdrs,
         )
         assert blocked.status_code == 429
-        assert blocked.headers.get("retry-after") == "60"
+        ra_val = blocked.headers.get("retry-after", "")
+        assert ra_val.isdigit() and 1 <= int(ra_val) <= 60
 
         # Different forwarded IP is unaffected
         other = client.post(
@@ -296,6 +297,45 @@ def test_failed_and_timed_out_jobs_remove_temp_files(tmp_path: Path) -> None:
         assert fm.get_runtime_used_bytes() == 0
     finally:
         jm.shutdown()
+
+
+def test_accurate_retry_after_and_job_status_bucket_recovery(tmp_path: Path) -> None:
+    import time
+
+    # Sliding-window Retry-After shrinks accurately as the window ages
+    limiter = SlidingWindowRateLimiter(window_seconds=0.6)
+    limiter.check("job_status", "203.0.113.5", 1)
+    with pytest.raises(RateLimitError) as exc_info:
+        limiter.check("job_status", "203.0.113.5", 1)
+    assert exc_info.value.retry_after_seconds == 1
+    time.sleep(0.65)
+    # Recovers cleanly after waiting Retry-After
+    limiter.check("job_status", "203.0.113.5", 1)
+
+    # Dedicated bounded job_status bucket isolates status polling from general API bucket
+    # while still blocking abusive polling beyond its configured ceiling.
+    settings = _cloud_settings(
+        tmp_path,
+        rate_limit_api_per_minute=1,
+        rate_limit_job_status_per_minute=2,
+        rate_limit_uploads_per_minute=10,
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        hdrs = {"True-Client-IP": "198.51.100.77"}
+        # Exhaust the general API bucket (limit=1)
+        assert client.get("/api/v1/capabilities", headers=hdrs).status_code == 200
+        assert client.get("/api/v1/capabilities", headers=hdrs).status_code == 429
+
+        # Job status polling still has its own bounded budget (limit=2 -> 404, 404, then 429)
+        s1 = client.get("/api/v1/jobs/job_missing_1", headers=hdrs)
+        s2 = client.get("/api/v1/jobs/job_missing_1", headers=hdrs)
+        s3 = client.get("/api/v1/jobs/job_missing_1", headers=hdrs)
+        assert s1.status_code == 404
+        assert s2.status_code == 404
+        assert s3.status_code == 429
+        ra = s3.headers.get("retry-after", "")
+        assert ra.isdigit() and 1 <= int(ra) <= 60
 
 
 def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:

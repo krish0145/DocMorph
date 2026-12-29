@@ -16,12 +16,47 @@ const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024; // 5 MiB
 export class ApiError extends Error {
   code?: string;
   recoveryHint?: string | null;
+  status?: number;
+  retryAfterSeconds?: number;
 
-  constructor(message: string, code?: string, recoveryHint?: string | null) {
+  constructor(
+    message: string,
+    code?: string,
+    recoveryHint?: string | null,
+    status?: number,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.code = code;
     this.recoveryHint = recoveryHint;
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) return undefined;
+  const parsed = Number.parseInt(headerValue.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  return Math.min(60, Math.max(1, parsed));
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Request aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Request aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -45,6 +80,8 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
       payload.message || `Request failed (${response.status})`,
       payload.code,
       payload.recovery_hint,
+      response.status,
+      parseRetryAfter(response.headers.get('Retry-After')),
     );
   }
   return (await response.json()) as T;
@@ -91,15 +128,30 @@ export async function uploadFileChunked(
       const end = Math.min(file.size, start + chunkSize);
       const blob = file.slice(start, end);
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/uploads/${uploadId}/chunks/${index}`, {
-        method: 'PUT',
-        credentials: 'include',
-        body: blob,
-        signal: options.signal,
-      });
+      const response = await (async () => {
+        // Bounded retry strictly for idempotent chunk PUTs encountering HTTP 429.
+        for (let attempt = 0; attempt <= 3; attempt++) {
+          const res = await fetch(`${API_BASE_URL}/api/v1/uploads/${uploadId}/chunks/${index}`, {
+            method: 'PUT',
+            credentials: 'include',
+            body: blob,
+            signal: options.signal,
+          });
+          if (res.status !== 429 || attempt === 3) return res;
+          const waitSec = Math.min(30, parseRetryAfter(res.headers.get('Retry-After')) ?? 2 ** attempt);
+          await sleepAbortable(waitSec * 1000, options.signal);
+        }
+        throw new ApiError('Upload rate limited.');
+      })();
       if (!response.ok) {
         const err = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
-        throw new ApiError(err.message || `Failed uploading chunk ${index + 1}`, err.code);
+        throw new ApiError(
+          err.message || `Failed uploading chunk ${index + 1}`,
+          err.code,
+          undefined,
+          response.status,
+          parseRetryAfter(response.headers.get('Retry-After')),
+        );
       }
       loaded = end;
       options.onProgress?.(Math.round((loaded / file.size) * 100), loaded, file.size);

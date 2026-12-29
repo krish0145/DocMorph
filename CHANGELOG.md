@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
 
+### Fixed (Phase 7C.3)
+- Computed accurate remaining-window `Retry-After` seconds inside `SlidingWindowRateLimiter` (`rate_limiter.py`, `exceptions.py`, `main.py`) instead of hardcoded `60`.
+- Added dedicated bounded `job_status` rate-limit bucket (`DOCMORPH_RATE_LIMIT_JOB_STATUS_PER_MINUTE=60` in cloud mode) for read-only `GET /api/v1/jobs/{job_id}` polling so status checks never starve upload/download budgets while still blocking abusive polling.
+- Upgraded `frontend/src/services/api.ts` (`ApiError.status`/`retryAfterSeconds`, bounded `429` retry on idempotent chunk `PUT`s only) and `frontend/src/hooks/useJobMonitor.ts` (adaptive `1.5s–4s` polling, bounded `429` recovery without resubmitting jobs).
+- Updated `scripts/cloud_smoke_test.py` `wait_job()` to poll adaptively (`2.0s–4.0s`) and respect bounded `Retry-After`, plus added regression tests (`75/75` backend pytest passing, frontend build `6.64s`).
+
 ### Fixed (Phase 7C.2)
 - Explicit `404` JSON response for disabled `/docs`, `/docs/*`, `/redoc`, `/redoc/*`, and `/openapi.json` inside `serve_spa` (`main.py`) so SPA fallback never returns `200 index.html` in cloud mode; local-mode Swagger verified intact with SPA `dist` mounted.
 - Added **`tini`** as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`) in `Dockerfile` to reap reparented zombie descendants and forward `SIGTERM`; hardened `ProcessLookupError`/`OSError` handling in `run_safe_subprocess` (`security.py`).

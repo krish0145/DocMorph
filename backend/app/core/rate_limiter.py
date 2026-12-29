@@ -7,6 +7,7 @@ high-volume bot traffic cannot exhaust server memory.
 from __future__ import annotations
 
 import ipaddress
+import math
 import threading
 import time
 from collections import deque
@@ -85,9 +86,17 @@ class SlidingWindowRateLimiter:
             while entries and entries[0] <= cutoff:
                 entries.popleft()
             if len(entries) >= limit:
+                retry_after = max(
+                    1,
+                    min(
+                        int(math.ceil(self.window_seconds)),
+                        int(math.ceil((entries[0] + self.window_seconds) - now)),
+                    ),
+                )
                 raise RateLimitError(
                     f"Rate limit exceeded ({limit} requests per minute for {bucket}).",
-                    recovery_hint="Please wait a minute before trying again.",
+                    retry_after_seconds=retry_after,
+                    recovery_hint=f"Please wait {retry_after} second(s) before trying again.",
                 )
             entries.append(now)
 

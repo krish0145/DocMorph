@@ -34,6 +34,7 @@ _CLOUD_DEFAULTS: dict[str, object] = {
     "rate_limit_enabled": True,
     "rate_limit_uploads_per_minute": 20,
     "rate_limit_jobs_per_minute": 10,
+    "rate_limit_job_status_per_minute": 60,
     "rate_limit_api_per_minute": 60,
     "enable_api_docs": False,
 }
@@ -100,6 +101,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = False
     rate_limit_uploads_per_minute: int = 30
     rate_limit_jobs_per_minute: int = 20
+    rate_limit_job_status_per_minute: int = 120
     rate_limit_api_per_minute: int = 120
 
     # Optional external binary overrides

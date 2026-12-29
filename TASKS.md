@@ -171,4 +171,6 @@
 - [x] **Phase 7C.1:** Fix Remove Pages (`remaining_pages`) & Merge (`total_pages`) smoke-test mismatches, add real downloaded PDF content checks, add spoofed-XFF live rate-limit check, declare `DOCMORPH_TRUSTED_PROXY_HOPS="0"` (`73/73` pytest, Ruff, build `5.86s`)
 - [x] Cloud Docker Validation #2 passed **12/12 tools** (`startup: 12.03s`, `peak: 173.4 MiB / 512 MiB`, `OOMKilled: False`, `UID: 10001`)
 - [x] **Phase 7C.2:** Return explicit `404` for disabled `/docs`/`/redoc`/`/openapi.json` in SPA fallback, add `tini` PID 1 to `Dockerfile`, fix `_check_orphans` self-match + `chk_posix_killpg` zombie reaping check, verify `0`-byte temp cleanup across uploads/documents/jobs (`74/74` pytest, Ruff, build `6.01s`)
-- [ ] Verify Cloud Docker Validation #3 completes 100% green (do NOT start Phase 7D automatically)
+- [x] Cloud Docker Validation #3 passed all infra, security, lifecycle & cleanup checks (`185.6 MiB / 512 MiB`, `OOMKilled: False`, `0` orphans, `0` zombies, `0 B` temp)
+- [x] **Phase 7C.3:** Accurate remaining-window `Retry-After`, dedicated bounded `job_status` bucket (`60/min`), adaptive polling & bounded `429` recovery in frontend (`api.ts`, `useJobMonitor.ts`) and `scripts/cloud_smoke_test.py` (`75/75` pytest, Ruff, build `6.64s`)
+- [ ] Verify two independent constrained runs (Validation #4 automatic + #5 manual `workflow_dispatch`) pass 100% green before Phase 7D

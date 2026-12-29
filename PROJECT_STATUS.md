@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-29 (Phase 7C.2 infra/security fixes on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-29 (Phase 7C.3 rate-limit recovery & validation reliability on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C.2 Complete** (Run #2 passed **12/12 tools** at **`173.4 MiB / 512 MiB`** peak RAM, startup `12.03s`, `OOMKilled: False`, `UID 10001`; fixed disabled `/docs` SPA fallthrough, added `tini` PID 1 + zombie-aware orphan/killpg checks, added full job temp cleanup verification; **`74/74` pytest green**; awaiting Cloud Docker Validation #3). See [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C.3 Complete** (Run #3 verified **`185.6 MiB / 512 MiB`**, `OOMKilled: False`, `0` live orphans, `0` zombies, `0 B` temp storage, `/docs` `404` PASS, POSIX `os.killpg` PASS; fixed `0.5s` polling `429` exhaustion with accurate `Retry-After`, dedicated bounded `job_status` bucket, adaptive polling & bounded `429` recovery in frontend & smoke tests; **`75/75` pytest green**; awaiting Cloud Docker Validation #4 & #5). See [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
