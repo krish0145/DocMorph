@@ -1,0 +1,233 @@
+"""Phase 7B tests: cloud config profiles, rate limits, quotas, subprocess timeout, and SPA."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from app.api.routes.documents import _get_doc_lock, prune_preview_locks
+from app.config import Settings
+from app.core.exceptions import InsufficientResourcesError, RateLimitError, ServiceBusyError
+from app.core.file_manager import FileManager
+from app.core.job_manager import JobManager
+from app.core.rate_limiter import SlidingWindowRateLimiter
+from app.core.security import run_safe_subprocess
+from app.main import create_app
+from fastapi.testclient import TestClient
+
+
+def _cloud_settings(tmp_path: Path, **overrides) -> Settings:
+    params = {
+        "env": "production",
+        "deployment_mode": "cloud",
+        "temp_dir": str(tmp_path / "cloud_runtime"),
+        "allowed_hosts": "testserver,docmorph.onrender.com",
+        "cors_origins": "https://docmorph.onrender.com",
+        "cookie_secure": False,  # TestClient uses plain HTTP
+    }
+    params.update(overrides)
+    return Settings(**params)
+
+
+def test_local_and_cloud_configuration_profiles(tmp_path: Path) -> None:
+    local = Settings(env="test", temp_dir=str(tmp_path / "local"))
+    assert local.deployment_mode == "local"
+    assert local.max_file_size_bytes == 500 * 1024 * 1024
+    assert local.max_combined_upload_bytes == 1024 * 1024 * 1024
+    assert local.max_merge_files == 50
+    assert local.max_pdf_pages == 2000
+    assert local.max_ocr_pages == 500
+    assert local.rate_limit_enabled is False
+    assert local.cookie_secure is False
+    assert local.enable_api_docs is True
+
+    cloud = Settings(env="production", deployment_mode="cloud", temp_dir=str(tmp_path / "cloud"))
+    assert cloud.is_cloud is True
+    assert cloud.max_file_size_bytes == 20 * 1024 * 1024
+    assert cloud.max_combined_upload_bytes == 50 * 1024 * 1024
+    assert cloud.max_merge_files == 10
+    assert cloud.max_pdf_pages == 100
+    assert cloud.max_ocr_pages == 10
+    assert cloud.max_workers == 1
+    assert cloud.max_concurrent_heavy_jobs == 1
+    assert cloud.max_queued_jobs == 3
+    assert cloud.max_docs_per_session == 15
+    assert cloud.max_runtime_storage_bytes == 250 * 1024 * 1024
+    assert cloud.output_ttl_seconds == 900
+    assert cloud.upload_ttl_seconds == 900
+    assert cloud.job_timeout_seconds == 120
+    assert cloud.cookie_secure is True
+    assert cloud.trust_proxy_headers is True
+    assert cloud.rate_limit_enabled is True
+    assert cloud.enable_api_docs is False
+
+    # Explicit override wins over cloud default
+    custom = Settings(deployment_mode="cloud", max_pdf_pages=50, temp_dir=str(tmp_path / "c2"))
+    assert custom.max_pdf_pages == 50
+    assert custom.max_ocr_pages == 10
+
+
+def test_cloud_capabilities_headers_and_disabled_docs(tmp_path: Path) -> None:
+    app = create_app(_cloud_settings(tmp_path))
+    with TestClient(app) as client:
+        caps = client.get("/api/v1/capabilities")
+        assert caps.status_code == 200
+        body = caps.json()
+        assert body["deployment_mode"] == "cloud"
+        assert body["source_url"].startswith("https://github.com/")
+        assert body["limits"]["max_file_size_bytes"] == 20 * 1024 * 1024
+        assert body["limits"]["max_ocr_pages"] == 10
+        assert body["limits"]["rate_limit_enabled"] is True
+
+        # HSTS + PDF.js-compatible CSP emitted in cloud mode
+        assert "strict-transport-security" in caps.headers
+        csp = caps.headers.get("content-security-policy", "")
+        assert "default-src 'self'" in csp
+        assert "worker-src 'self' blob:" in csp
+
+        # Public OpenAPI docs disabled by default in cloud profile
+        assert client.get("/docs").status_code == 404
+
+
+def test_chunk_upload_bounded_streaming_and_session_limit(tmp_path: Path) -> None:
+    settings = _cloud_settings(
+        tmp_path,
+        chunk_size_bytes=1024,
+        max_file_size_bytes=4096,
+        max_docs_per_session=1,
+        rate_limit_enabled=False,
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        init = client.post(
+            "/api/v1/uploads/init",
+            json={"filename": "ok.txt", "size_bytes": 100, "total_chunks": 1},
+        )
+        assert init.status_code == 200
+        uid = init.json()["upload_id"]
+
+        # Oversized chunk rejected with 413 before writing to disk
+        oversized = b"A" * (1024 + 64 * 1024 + 10)
+        res = client.put(f"/api/v1/uploads/{uid}/chunks/0", content=oversized)
+        assert res.status_code == 413
+        assert res.json()["code"] == "FILE_TOO_LARGE"
+
+        # Valid upload succeeds
+        assert (
+            client.put(f"/api/v1/uploads/{uid}/chunks/0", content=b"x" * 100).status_code == 200
+        )
+        assert client.post(f"/api/v1/uploads/{uid}/complete").status_code == 200
+
+        # Second upload in same session blocked by max_docs_per_session=1
+        second = client.post(
+            "/api/v1/uploads/init",
+            json={"filename": "second.txt", "size_bytes": 10, "total_chunks": 1},
+        )
+        assert second.status_code == 400
+        assert second.json()["code"] == "SESSION_LIMIT_REACHED"
+
+
+def test_rate_limiting_and_health_exemption(tmp_path: Path) -> None:
+    limiter = SlidingWindowRateLimiter(window_seconds=60.0)
+    limiter.check("uploads", "203.0.113.10", 2)
+    limiter.check("uploads", "203.0.113.10", 2)
+    with pytest.raises(RateLimitError):
+        limiter.check("uploads", "203.0.113.10", 2)
+
+    settings = _cloud_settings(
+        tmp_path,
+        rate_limit_uploads_per_minute=2,
+        rate_limit_api_per_minute=100,
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        hdrs = {"X-Forwarded-For": "198.51.100.7, 10.0.0.1"}
+        for _ in range(2):
+            r = client.post(
+                "/api/v1/uploads/init",
+                json={"filename": "r.txt", "size_bytes": 10, "total_chunks": 1},
+                headers=hdrs,
+            )
+            assert r.status_code == 200
+        blocked = client.post(
+            "/api/v1/uploads/init",
+            json={"filename": "r.txt", "size_bytes": 10, "total_chunks": 1},
+            headers=hdrs,
+        )
+        assert blocked.status_code == 429
+        assert blocked.headers.get("retry-after") == "60"
+
+        # Different forwarded IP is unaffected
+        other = client.post(
+            "/api/v1/uploads/init",
+            json={"filename": "r.txt", "size_bytes": 10, "total_chunks": 1},
+            headers={"X-Forwarded-For": "198.51.100.8"},
+        )
+        assert other.status_code == 200
+
+        # Health endpoint is never rate limited
+        assert client.get("/api/v1/health", headers=hdrs).status_code == 200
+
+
+def test_runtime_storage_quota_and_job_queue_bound(tmp_path: Path) -> None:
+    settings = _cloud_settings(
+        tmp_path,
+        max_runtime_storage_bytes=1024,
+        min_free_disk_bytes=1,
+        max_queued_jobs=1,
+    )
+    fm = FileManager(settings)
+    fm.ensure_directories()
+    (fm.uploads_dir / "blob.bin").write_bytes(b"0" * 900)
+    with pytest.raises(InsufficientResourcesError):
+        fm.check_disk_space(200)
+
+    jm = JobManager(settings, fm)
+    try:
+        jm.create_job(session_owner="s1", operation="test-op")
+        with pytest.raises(ServiceBusyError):
+            jm.create_job(session_owner="s2", operation="test-op")
+    finally:
+        jm.shutdown()
+
+
+def test_subprocess_timeout_and_preview_lock_pruning() -> None:
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_safe_subprocess([sys.executable, "-c", "import time; time.sleep(5)"], timeout=1)
+
+    _get_doc_lock("doc_expired_test_1")
+    _get_doc_lock("doc_active_test_2")
+    removed = prune_preview_locks({"doc_active_test_2"})
+    assert removed >= 1
+
+
+def test_same_origin_spa_serving_and_api_404(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html><body>DocMorph SPA</body></html>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg></svg>", encoding="utf-8")
+
+    settings = _cloud_settings(tmp_path, frontend_dist_dir=str(dist))
+    app = create_app(settings)
+    with TestClient(app) as client:
+        home = client.get("/")
+        assert home.status_code == 200
+        assert "DocMorph SPA" in home.text
+
+        tool_route = client.get("/tools/smart-replace")
+        assert tool_route.status_code == 200
+        assert "DocMorph SPA" in tool_route.text
+
+        asset = client.get("/assets/app.js")
+        assert asset.status_code == 200
+        assert "console.log('ok');" in asset.text
+
+        favicon = client.get("/favicon.svg")
+        assert favicon.status_code == 200
+
+        missing_api = client.get("/api/v1/does-not-exist")
+        assert missing_api.status_code == 404
+        assert missing_api.json()["code"] == "NOT_FOUND"

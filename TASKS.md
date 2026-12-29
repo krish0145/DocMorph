@@ -142,4 +142,21 @@
 - [x] Capture & visually verify 8 real synthetic screenshots in `docs/screenshots/` (`home-dark.png`, `home-light.png`, `mobile-view.png`, `smart-replace-workspace.png`, `ocr-scanner.png`, `remove-pages.png`, `live-preview.png`, `compression-result.png`) and embed them in `README.md` (`20/20` unique links valid)
 - [x] Update stale `"Phase 3C Live ·"` hero pill text to `"All 12 Tools Live · Local-First · Open Source (AGPL-3.0)"` and add `fonts-dejavu-core` to `backend-ci.yml`
 - [x] Final verification: **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`7.28s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream non-reachable `CVE-2026-137940`)
-- [ ] **Owner approval:** Push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release
+- [x] **Owner approval:** Push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release
+
+## Phase 7 — Cloud Deployment (`feature/cloud-deployment`, ₹0 Render Free Target)
+### 7A — Cloud Deployment Readiness Audit
+- [x] Branch `feature/cloud-deployment` created cleanly without touching `v1.0.0`
+- [x] Audit all 12 tools, Windows/localhost refs, external deps, Render Free constraints, security, privacy, and AGPL-3.0 Section 13
+- [x] Write `CLOUD_DEPLOYMENT_PLAN.md`
+
+### 7B — Docker Configuration & Cloud Security Hardening
+- [x] Verify Pillow `CVE-2026-137940` directly against PyPI (`13.0.0` latest; `13.1.0` not yet released) & `pip-audit`/`npm audit`
+- [x] Implement `local` vs `cloud` config profiles (`20 MiB`/file, `50 MiB` merge, `10` files, `100` pages, `10` OCR pages, `1` worker, `15m` TTL, `250 MiB` storage cap, `3` queued jobs, `15` docs/session)
+- [x] Bounded chunk-body streaming, per-IP rate limiting (trusted-proxy aware), POSIX process-group cleanup, non-blocking preview/analyze routes, preview lock pruning, `Content-Disposition` sanitization, cloud HSTS/CSP
+- [x] Same-origin SPA serving in `main.py` (preserving local dev behavior) + deployment-mode-aware UI privacy & AGPL-3.0 Corresponding Source links
+- [x] Create multi-stage non-root `Dockerfile`, `.dockerignore`, and `render.yaml` (`plan: free`, `autoDeploy: false`)
+- [x] Add `backend/tests/test_phase7b_cloud_security.py` & verify **`pytest` (`72/72` passed)**, `ruff` (0 errors), `pip check`, `tsc` + `vite build` (`9.30s`)
+- [ ] **Blocked locally:** Docker 512 MB / 0.1 CPU container runtime test (Docker not installed on this Windows host)
+- [x] Create `CLOUD_SECURITY_REPORT.md` & update continuity docs
+- [ ] **STOP and wait for user approval before Phase 7C (push / Render deploy)**

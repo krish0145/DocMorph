@@ -9,7 +9,9 @@ Single source of truth for:
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -357,9 +359,14 @@ def resolve_libreoffice_binary(settings: Settings) -> str:
         settings.libreoffice_cmd,
         shutil.which("soffice") or "",
         shutil.which("libreoffice") or "",
-        r"C:\Program Files\LibreOffice\program\soffice.exe",
-        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
     ]
+    if os.name == "nt":
+        candidates.extend(
+            [
+                r"C:\Program Files\LibreOffice\program\soffice.exe",
+                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            ]
+        )
     for path in candidates:
         if path and Path(path).is_file():
             return str(Path(path).resolve())
@@ -399,7 +406,14 @@ def convert_with_libreoffice(
             str(output_dir.resolve()),
             str(source_path.resolve()),
         ]
-        result = run_safe_subprocess(args, timeout=timeout_seconds)
+        try:
+            result = run_safe_subprocess(args, timeout=timeout_seconds)
+        except subprocess.TimeoutExpired as exc:
+            raise ValidationError(
+                f"LibreOffice conversion timed out after {timeout_seconds}s.",
+                code="CONVERSION_TIMEOUT",
+                recovery_hint="Try a smaller or simpler document.",
+            ) from exc
         expected = output_dir / f"{source_path.stem}.{target_format}"
         if result.returncode != 0 or not expected.exists():
             raise ValidationError(

@@ -1,11 +1,12 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (v1.0.0 release candidate prepared & synchronized)_
+_Last updated: 2026-12-29 (Phase 7B cloud hardening & Docker config on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
-- **Release Candidate `v1.0.0`** (Completed & Verified — **ready for owner approval to publish to GitHub & tag `v1.0.0`**)
+- **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7B Complete** (Docker config + cloud security hardening + `local`/`cloud` profiles + same-origin SPA + cloud privacy/AGPL notices; **72/72 pytest green**, **Docker runtime test blocked — Docker not installed locally**). See [CLOUD_DEPLOYMENT_PLAN.md](CLOUD_DEPLOYMENT_PLAN.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
-- **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) (DOCX ZIP-bomb/macro guards, HTTP security headers, `npm audit`, license verification, Git-history audit).
+- **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Verified 12-Tool Compatibility Matrix

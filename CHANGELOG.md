@@ -5,6 +5,19 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7B (`feature/cloud-deployment`)
+
+### Added
+- **Local vs. cloud deployment profiles (`backend/app/config.py`):** Preserves all local defaults (`500 MiB`/file, `2,000` pages, `500` OCR pages); `DOCMORPH_DEPLOYMENT_MODE=cloud` applies conservative Render Free provisional limits (`20 MiB`/file, `50 MiB` merge, `10` merge files, `100` PDF pages, `10` OCR pages, `2 MiB` chunks, `1` worker, `1` heavy job, `3` queued jobs, `15` docs/session, `250 MiB` runtime storage, `900s` TTL, `120s` timeout, `128 MiB` free-disk floor, `cookie_secure=True`, `trust_proxy_headers=True`, `rate_limit_enabled=True`, `enable_api_docs=False`).
+- **Cloud security hardening:** Bounded streaming chunk reads (`uploads.py`), sliding-window per-IP rate limiter (`rate_limiter.py`), global runtime storage & job queue bounds, single-slot heavy-job semaphore (`job_manager.py`, `documents.py`), POSIX process-group cleanup on subprocess timeout (`security.py`), threadpool execution for blocking preview/analyze routes, preview lock pruning, `Content-Disposition` filename sanitization on `stream_preview_pdf`, and cloud HSTS + PDF.js-compatible CSP headers (`main.py`).
+- **Docker & Render blueprint:** Multi-stage non-root `Dockerfile` (`node:22-alpine` → `python:3.12-slim`, `libreoffice-writer`/`core`, `tesseract-ocr-{eng,hin,guj,osd}`, Noto/Lohit/DejaVu Indic fonts, health check), `.dockerignore`, and `render.yaml` (`plan: free`, `autoDeploy: false`).
+- **Same-origin SPA serving (`main.py`):** Serves compiled `frontend/dist` with `/assets` mount, traversal protection, SPA fallback, and `404` JSON on unknown `/api/*` paths when present; local dev behavior unchanged.
+- **Deployment-mode-aware UI & AGPL-3.0 disclosures:** Added `DeploymentProvider` (`useDeploymentInfo.tsx`), cloud banners/copy on `ToolPageShell`, `UploadZone`, `HomePage`, `PrivacyPage`, `BackendStatusStrip`, and `HeroVisual`, and prominent AGPL-3.0 Corresponding Source links in `Footer`, `PrivacyPage`, and `AboutPage`.
+- **Tests & docs:** `backend/tests/test_phase7b_cloud_security.py` (7 tests) and `CLOUD_SECURITY_REPORT.md` (`72/72` backend pytest passing, `ruff` 0 errors, frontend build `9.30s`).
+
+### Verified
+- Confirmed directly via `pip index versions pillow` and `pip-audit --format json` that `CVE-2026-137940` (`GHSA-rr9w-vmjp-9cg9`, unused `PIL.ImageMath`) remains unpatched on PyPI (`pillow 13.0.0` latest; `13.1.0` not yet released). `npm audit`: `0 vulnerabilities`. Docker is not installed on this host, so container runtime testing remains pending.
+
 ## [1.0.0] - 2026-12-27 (Release Candidate — All 12 Tools Live)
 
 ### Changed

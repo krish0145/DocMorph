@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { ThemeProvider } from './hooks/useTheme';
+import { DeploymentProvider } from './hooks/useDeploymentInfo';
 import { ToastProvider } from './components/common/Toast';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -36,7 +37,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <ToastProvider>
+        <DeploymentProvider>
+          <ToastProvider>
           <BrowserRouter>
             <div className="flex min-h-screen flex-col bg-dm-bg text-dm-primary">
               <a
@@ -73,6 +75,7 @@ export default function App() {
             </div>
           </BrowserRouter>
         </ToastProvider>
+        </DeploymentProvider>
       </ThemeProvider>
     </MotionConfig>
   );

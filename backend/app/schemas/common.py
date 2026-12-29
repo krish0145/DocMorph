@@ -33,7 +33,12 @@ class LimitsSchema(BaseModel):
     output_ttl_seconds: int
     upload_ttl_seconds: int
     max_workers: int
+    max_concurrent_heavy_jobs: int = 2
+    max_queued_jobs: int = 20
+    max_docs_per_session: int = 100
+    max_runtime_storage_bytes: int = 0
     job_timeout_seconds: int
+    rate_limit_enabled: bool = False
     daily_usage_limit: str = "unlimited"
 
 
@@ -51,6 +56,8 @@ class CapabilitiesResponse(BaseModel):
     app: str
     tagline: str
     version: str
+    deployment_mode: str = "local"
+    source_url: str = "https://github.com/krish0145/DocMorph"
     license: str = "AGPL-3.0-or-later"
     limits: LimitsSchema
     dependencies: dict[str, Any]

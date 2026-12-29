@@ -16,7 +16,7 @@ export function HeroVisual() {
             <span className="h-2.5 w-2.5 rounded-full bg-dm-border" />
           </div>
           <span className="rounded-full bg-dm-secondary px-2.5 py-0.5 text-[11px] font-medium text-dm-muted">
-            Local Pipeline Preview
+            Pipeline Preview
           </span>
         </div>
 
@@ -76,7 +76,7 @@ export function HeroVisual() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dm-border bg-dm-bg/70 px-3.5 py-2.5 text-[11px] text-dm-muted">
           <span className="inline-flex items-center gap-1.5 text-dm-primary">
             <CheckCircle2 className="h-3.5 w-3.5 text-dm-success" />
-            Zero accounts · Local-first
+            Zero accounts · Open source
           </span>
           <span className="font-mono">PDF · DOCX · OCR · IMG</span>
         </div>

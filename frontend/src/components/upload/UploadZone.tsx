@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileUp, Loader2, RefreshCw, Trash2, UploadCloud, X } from 'lucide-react';
 import { formatBytes, uploadFileChunked } from '../../services/api';
 import type { DocumentInfo } from '../../types/api';
+import { useDeploymentInfo } from '../../hooks/useDeploymentInfo';
 
 interface UploadZoneProps {
   accept: string;
@@ -26,6 +27,9 @@ export function UploadZone({
   onReplace,
   disabled = false,
 }: UploadZoneProps) {
+  const deployment = useDeploymentInfo();
+  const effectiveMaxBytes = deployment.limits?.max_file_size_bytes ?? maxSizeBytes;
+  const effectiveChunkSize = deployment.limits?.chunk_size_bytes;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -55,8 +59,8 @@ export function UploadZone({
         setError(`'${file.name}' is empty.`);
         return;
       }
-      if (file.size > maxSizeBytes) {
-        setError(`'${file.name}' exceeds the maximum limit (${formatBytes(maxSizeBytes)}).`);
+      if (file.size > effectiveMaxBytes) {
+        setError(`'${file.name}' exceeds the maximum limit (${formatBytes(effectiveMaxBytes)}).`);
         return;
       }
     }
@@ -72,6 +76,7 @@ export function UploadZone({
         const file = batch[i];
         setCurrentName(file.name);
         const doc = await uploadFileChunked(file, {
+          chunkSize: effectiveChunkSize,
           signal: controller.signal,
           onProgress: (pct) => {
             const overall = Math.round(((i + pct / 100) / batch.length) * 100);
@@ -169,8 +174,10 @@ export function UploadZone({
                 Drag and drop {multiple ? 'files' : 'a file'} here, or browse from your device
               </p>
               <p className="mt-1 text-xs text-dm-muted">
-                Supported: {formatsLabel} · Max {formatBytes(maxSizeBytes)} per file · Chunked local
-                upload
+                Supported: {formatsLabel} · Max {formatBytes(effectiveMaxBytes)} per file ·{' '}
+                {deployment.isCloud
+                  ? 'Chunked upload to temporary hosted server'
+                  : 'Chunked local upload'}
               </p>
             </div>
             <button

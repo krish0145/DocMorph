@@ -81,10 +81,29 @@ async def health_check(request: Request) -> HealthResponse:
 async def get_capabilities(request: Request) -> CapabilitiesResponse:
     settings = request.app.state.settings
     deps = detect_dependencies(settings)
+    notes = [
+        "All 12 core & advanced document tools are implemented.",
+        "Configured file size and page limits are provisional ceilings, not hardware guarantees.",
+        "In-memory upload, document, and job records do not persist across backend restarts.",
+    ]
+    if settings.is_cloud:
+        notes.append(
+            "Hosted cloud mode: documents are processed on this remote server and removed "
+            f"automatically after TTL ({settings.output_ttl_seconds // 60} min). "
+            "Avoid uploading highly sensitive documents."
+        )
+    else:
+        notes.append(
+            "Local execution processes documents on this computer; "
+            "hosted deployments process on the host server."
+        )
+
     return CapabilitiesResponse(
         app=settings.app_name,
         tagline=settings.app_tagline,
         version=settings.app_version,
+        deployment_mode=settings.deployment_mode,
+        source_url=settings.source_url,
         limits=LimitsSchema(
             max_file_size_bytes=settings.max_file_size_bytes,
             max_combined_upload_bytes=settings.max_combined_upload_bytes,
@@ -95,18 +114,15 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
             output_ttl_seconds=settings.output_ttl_seconds,
             upload_ttl_seconds=settings.upload_ttl_seconds,
             max_workers=settings.max_workers,
+            max_concurrent_heavy_jobs=settings.max_concurrent_heavy_jobs,
+            max_queued_jobs=settings.max_queued_jobs,
+            max_docs_per_session=settings.max_docs_per_session,
+            max_runtime_storage_bytes=settings.max_runtime_storage_bytes,
             job_timeout_seconds=settings.job_timeout_seconds,
+            rate_limit_enabled=settings.rate_limit_enabled,
         ),
         dependencies=deps,
         tools=_build_tool_catalog(deps),
         compatibility=build_compatibility_matrix(settings),
-        notes=[
-            "Phase 3C complete: all 12 core & advanced document tools are live locally.",
-            "Configured file size and page limits are target ceilings, not hardware guarantees.",
-            "In-memory upload, document, and job records do not persist across backend restarts.",
-            (
-                "Local execution processes documents on this computer; "
-                "hosted deployments process on the host server."
-            ),
-        ],
+        notes=notes,
     )

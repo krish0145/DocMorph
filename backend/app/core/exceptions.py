@@ -70,3 +70,33 @@ class InsufficientResourcesError(DocMorphError):
             status_code=507,
             recovery_hint=recovery_hint,
         )
+
+
+class RateLimitError(DocMorphError):
+    def __init__(
+        self,
+        message: str = "Too many requests. Please wait a moment and try again.",
+        *,
+        recovery_hint: str | None = "Retry after 60 seconds.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="RATE_LIMITED",
+            status_code=429,
+            recovery_hint=recovery_hint,
+        )
+
+
+class ServiceBusyError(DocMorphError):
+    def __init__(
+        self,
+        message: str = "The server is currently busy processing other documents.",
+        *,
+        recovery_hint: str | None = "Please wait a moment and try again.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="SERVER_BUSY",
+            status_code=503,
+            recovery_hint=recovery_hint,
+        )

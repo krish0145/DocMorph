@@ -227,6 +227,14 @@ class DocumentStore:
         with self._lock:
             return {rec.work_dir.name for rec in self._docs.values()}
 
+    def get_active_document_ids(self) -> set[str]:
+        with self._lock:
+            return set(self._docs.keys())
+
+    def count_for_session(self, session_owner: str) -> int:
+        with self._lock:
+            return sum(1 for rec in self._docs.values() if rec.session_owner == session_owner)
+
     def cleanup_expired(self) -> int:
         now = time.time()
         removed = 0

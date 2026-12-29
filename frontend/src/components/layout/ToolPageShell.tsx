@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Cloud } from 'lucide-react';
 import type { ToolDefinition } from '../../data/tools';
 import { ToolIcon } from '../common/ToolIcon';
 import { formatBytes } from '../../services/api';
+import { useDeploymentInfo } from '../../hooks/useDeploymentInfo';
 
 interface ToolPageShellProps {
   tool: ToolDefinition;
@@ -16,6 +17,13 @@ export function ToolPageShell({
   maxFileBytes = 500 * 1024 * 1024,
   children,
 }: ToolPageShellProps) {
+  const deployment = useDeploymentInfo();
+  const effectiveMaxBytes = deployment.limits?.max_file_size_bytes ?? maxFileBytes;
+  const ttlMinutes = Math.max(
+    1,
+    Math.round((deployment.limits?.output_ttl_seconds ?? 900) / 60),
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <Link
@@ -45,10 +53,27 @@ export function ToolPageShell({
             Available
           </span>
           <span className="rounded-full border border-dm-border bg-dm-secondary px-3 py-1 font-mono text-[11px] text-dm-muted">
-            {tool.formats.join(' · ')} · Max {formatBytes(maxFileBytes)}
+            {tool.formats.join(' · ')} · Max {formatBytes(effectiveMaxBytes)}
           </span>
         </div>
       </header>
+
+      {deployment.isCloud && (
+        <div
+          role="note"
+          className="mt-5 flex items-start gap-3 rounded-xl border border-dm-warning/40 bg-dm-warning/10 px-4 py-3 text-xs leading-relaxed text-dm-primary"
+        >
+          <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-dm-warning" aria-hidden="true" />
+          <p>
+            <strong>Public Hosted Demo:</strong> Uploaded files are processed temporarily on a
+            remote server and removed automatically after {ttlMinutes} minutes (or on server
+            sleep/restart). Avoid uploading highly sensitive, legal, or confidential records.
+            Provisional limits: {formatBytes(effectiveMaxBytes)}/file,{' '}
+            {deployment.limits?.max_pdf_pages ?? 100} PDF pages,{' '}
+            {deployment.limits?.max_ocr_pages ?? 10} OCR pages.
+          </p>
+        </div>
+      )}
 
       <div className="mt-6 space-y-6">{children}</div>
     </div>

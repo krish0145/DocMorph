@@ -47,9 +47,14 @@ def _configure_tesseract(settings: Settings) -> tuple[str, list[str], str]:
     candidates = [
         settings.tesseract_cmd,
         shutil.which("tesseract") or "",
-        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
-        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
     ]
+    if os.name == "nt":
+        candidates.extend(
+            [
+                r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+            ]
+        )
     cmd = next((p for p in candidates if p and Path(p).is_file()), "")
     if not cmd:
         raise DependencyMissingError("Tesseract OCR", "Tesseract executable not found.")

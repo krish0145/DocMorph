@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
+import signal
 import subprocess
 import unicodedata
 import zipfile
@@ -208,13 +210,41 @@ def run_safe_subprocess(
     timeout: int = 120,
     cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Execute an external binary safely with no shell interpolation and strict timeout."""
-    return subprocess.run(
-        list(args),
+    """Execute an external binary safely with no shell interpolation and strict timeout.
+
+    On POSIX (Linux/macOS), spawns in a new process group so timed-out commands
+    (e.g., LibreOffice soffice -> soffice.bin) have their entire child tree killed.
+    """
+    cmd = list(args)
+    cwd_str = str(cwd) if cwd else None
+
+    if os.name == "nt":
+        return subprocess.run(
+            cmd,
+            shell=False,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=cwd_str,
+        )
+
+    proc = subprocess.Popen(
+        cmd,
         shell=False,
-        check=False,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout,
-        cwd=str(cwd) if cwd else None,
+        cwd=cwd_str,
+        start_new_session=True,
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        stdout, stderr = proc.communicate()
+        raise subprocess.TimeoutExpired(cmd, timeout, output=stdout, stderr=stderr) from None
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)

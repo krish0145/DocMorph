@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 
 from app.config import Settings
 from app.core.document_store import DocumentRecord
-from app.core.exceptions import ValidationError
+from app.core.exceptions import ServiceBusyError, ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.security import sanitize_filename
 from app.core.session import get_session_id
@@ -31,7 +31,24 @@ def _get_doc_lock(document_id: str) -> threading.Lock:
         return lock
 
 
-def _ensure_preview_pdf(record: DocumentRecord, settings: Settings) -> tuple[Path, bool]:
+def prune_preview_locks(active_document_ids: set[str]) -> int:
+    """Drop lock entries for expired or deleted documents to prevent memory growth."""
+    removed = 0
+    with _preview_locks_guard:
+        for doc_id in list(_preview_locks.keys()):
+            if doc_id not in active_document_ids:
+                lock = _preview_locks[doc_id]
+                if not lock.locked():
+                    _preview_locks.pop(doc_id, None)
+                    removed += 1
+    return removed
+
+
+def _ensure_preview_pdf(
+    record: DocumentRecord,
+    settings: Settings,
+    heavy_semaphore: threading.Semaphore | None = None,
+) -> tuple[Path, bool]:
     """Return a PDF path for previewing PDF/DOCX/DOC (cached in isolated doc dir)."""
     if record.extension == ".pdf":
         return record.file_path, False
@@ -47,15 +64,29 @@ def _ensure_preview_pdf(record: DocumentRecord, settings: Settings) -> tuple[Pat
         if cached.exists() and cached.stat().st_size > 0:
             return cached, True
 
+        acquired = False
+        if heavy_semaphore is not None:
+            acquired = heavy_semaphore.acquire(timeout=30.0)
+            if not acquired:
+                raise ServiceBusyError(
+                    "Server is busy converting another document. Please retry shortly."
+                )
+
         preview_dir = record.work_dir / "_preview_tmp"
         preview_dir.mkdir(parents=True, exist_ok=True)
         try:
             out_pdf = convert_with_libreoffice(
-                record.file_path, "pdf", preview_dir, settings, timeout_seconds=120
+                record.file_path,
+                "pdf",
+                preview_dir,
+                settings,
+                timeout_seconds=min(120, settings.job_timeout_seconds),
             )
             out_pdf.replace(cached)
         finally:
             shutil.rmtree(preview_dir, ignore_errors=True)
+            if acquired and heavy_semaphore is not None:
+                heavy_semaphore.release()
         # Update accurate rendered page count on the record
         pdf_doc = pymupdf.open(str(cached))
         try:
@@ -89,7 +120,7 @@ async def stream_document_file(document_id: str, request: Request) -> FileRespon
     "/{document_id}/preview-pdf",
     summary="Stream PDF preview (converts DOCX/DOC via LibreOffice to cached temp PDF)",
 )
-async def stream_preview_pdf(document_id: str, request: Request) -> FileResponse:
+def stream_preview_pdf(document_id: str, request: Request) -> FileResponse:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
     if record.is_encrypted:
@@ -97,9 +128,14 @@ async def stream_preview_pdf(document_id: str, request: Request) -> FileResponse
             "Cannot preview a password-protected PDF without unlocking it.",
             code="PASSWORD_REQUIRED",
         )
-    pdf_path, converted = _ensure_preview_pdf(record, request.app.state.settings)
+    pdf_path, converted = _ensure_preview_pdf(
+        record,
+        request.app.state.settings,
+        request.app.state.job_manager.heavy_job_semaphore,
+    )
+    safe_preview_name = sanitize_filename(f"{Path(record.filename).stem}_preview.pdf")
     headers = {
-        "Content-Disposition": f'inline; filename="{Path(record.filename).stem}_preview.pdf"',
+        "Content-Disposition": f'inline; filename="{safe_preview_name}"',
         "X-DocMorph-Converted": "true" if converted else "false",
         "X-DocMorph-Page-Count": str(record.page_count),
     }
@@ -107,7 +143,7 @@ async def stream_preview_pdf(document_id: str, request: Request) -> FileResponse
 
 
 @router.get("/{document_id}/preview", summary="Render a single page thumbnail as PNG")
-async def preview_document_page(
+def preview_document_page(
     document_id: str,
     request: Request,
     page: int = Query(default=1, ge=1),
@@ -120,7 +156,11 @@ async def preview_document_page(
             "Cannot preview a password-protected PDF without unlocking it.",
             code="PASSWORD_REQUIRED",
         )
-    pdf_path, _converted = _ensure_preview_pdf(record, request.app.state.settings)
+    pdf_path, _converted = _ensure_preview_pdf(
+        record,
+        request.app.state.settings,
+        request.app.state.job_manager.heavy_job_semaphore,
+    )
 
     doc = pymupdf.open(str(pdf_path))
     try:
@@ -144,7 +184,7 @@ async def preview_document_page(
 
 
 @router.get("/{document_id}/blank-pages", summary="Detect potentially blank pages in a document")
-async def detect_blank_pages(document_id: str, request: Request) -> dict:
+def detect_blank_pages(document_id: str, request: Request) -> dict:
     session_id = get_session_id(request)
     record = request.app.state.document_store.get(document_id, session_id)
     if record.extension not in {".pdf", ".docx", ".doc"}:
@@ -152,7 +192,11 @@ async def detect_blank_pages(document_id: str, request: Request) -> dict:
     if record.is_encrypted:
         raise ValidationError("Cannot inspect a password-protected PDF.", code="PASSWORD_REQUIRED")
 
-    pdf_path, converted = _ensure_preview_pdf(record, request.app.state.settings)
+    pdf_path, converted = _ensure_preview_pdf(
+        record,
+        request.app.state.settings,
+        request.app.state.job_manager.heavy_job_semaphore,
+    )
     blank_pages: list[int] = []
     doc = pymupdf.open(str(pdf_path))
     try:

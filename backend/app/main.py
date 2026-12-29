@@ -11,9 +11,11 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
+from app.api.routes.documents import prune_preview_locks
 from app.api.routes.documents import router as documents_router
 from app.api.routes.jobs import router as jobs_router
 from app.api.routes.system import router as system_router
@@ -21,9 +23,11 @@ from app.api.routes.tools import router as tools_router
 from app.api.routes.uploads import router as uploads_router
 from app.config import Settings, get_settings
 from app.core.document_store import DocumentStore
-from app.core.exceptions import DocMorphError
+from app.core.exceptions import DocMorphError, RateLimitError
 from app.core.file_manager import FileManager
 from app.core.job_manager import JobManager
+from app.core.rate_limiter import SlidingWindowRateLimiter, get_client_ip
+from app.core.security import ensure_within_directory
 from app.core.upload_manager import UploadManager
 
 logging.basicConfig(
@@ -32,21 +36,38 @@ logging.basicConfig(
 )
 logger = logging.getLogger("docmorph")
 
+_CLOUD_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'wasm-unsafe-eval'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "worker-src 'self' blob:; "
+    "frame-src 'self' blob:; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'self'"
+)
+
 
 async def _periodic_cleanup_loop(
     file_manager: FileManager,
     upload_manager: UploadManager,
     document_store: DocumentStore,
     job_manager: JobManager,
+    rate_limiter: SlidingWindowRateLimiter,
     interval_seconds: int,
 ) -> None:
-    """Periodically prune expired temporary files, uploads, docs, and job artifacts."""
+    """Periodically prune expired temporary files, uploads, docs, locks, and job artifacts."""
     while True:
         await asyncio.sleep(interval_seconds)
         try:
             upload_manager.cleanup_expired()
             document_store.cleanup_expired()
             job_manager.cleanup_expired()
+            prune_preview_locks(document_store.get_active_document_ids())
+            rate_limiter.prune()
             active = (
                 upload_manager.get_active_ids()
                 | document_store.get_active_ids()
@@ -60,6 +81,7 @@ async def _periodic_cleanup_loop(
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
     settings = custom_settings or get_settings()
     Image.MAX_IMAGE_PIXELS = settings.max_image_pixels
+    frontend_dist = settings.resolved_frontend_dist
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -72,6 +94,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         upload_manager = UploadManager(settings, file_manager)
         document_store = DocumentStore(settings, file_manager)
         job_manager = JobManager(settings, file_manager)
+        rate_limiter = SlidingWindowRateLimiter()
 
         app.state.settings = settings
         app.state.start_time = time.time()
@@ -79,6 +102,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         app.state.upload_manager = upload_manager
         app.state.document_store = document_store
         app.state.job_manager = job_manager
+        app.state.rate_limiter = rate_limiter
 
         cleanup_task = asyncio.create_task(
             _periodic_cleanup_loop(
@@ -86,6 +110,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 upload_manager,
                 document_store,
                 job_manager,
+                rate_limiter,
                 settings.cleanup_interval_seconds,
             )
         )
@@ -97,15 +122,20 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 await cleanup_task
             job_manager.shutdown()
 
+    mode_desc = (
+        "Hosted cloud deployment — uploaded documents are processed temporarily on this server."
+        if settings.is_cloud
+        else "Privacy-focused, local-first document processing API."
+    )
     app = FastAPI(
         title=f"{settings.app_name} API",
         description=(
-            f"{settings.app_tagline} Privacy-focused, local-first document processing API. "
-            "Licensed under AGPL-3.0-or-later."
+            f"{settings.app_tagline} {mode_desc} Licensed under AGPL-3.0-or-later."
         ),
         version=settings.app_version,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if settings.enable_api_docs else None,
+        redoc_url="/redoc" if settings.enable_api_docs else None,
+        openapi_url="/openapi.json" if settings.enable_api_docs else None,
         lifespan=lifespan,
     )
 
@@ -123,6 +153,46 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        if settings.rate_limit_enabled and request.url.path.startswith(settings.api_prefix):
+            path = request.url.path
+            health_path = f"{settings.api_prefix}/health"
+            if path != health_path and request.method != "OPTIONS":
+                limiter: SlidingWindowRateLimiter | None = getattr(
+                    request.app.state, "rate_limiter", None
+                )
+                if limiter is not None:
+                    ip = get_client_ip(
+                        request, trust_proxy_headers=settings.trust_proxy_headers
+                    )
+                    try:
+                        if (
+                            request.method == "POST"
+                            and path == f"{settings.api_prefix}/uploads/init"
+                        ):
+                            limiter.check("uploads", ip, settings.rate_limit_uploads_per_minute)
+                        elif (
+                            request.method == "POST"
+                            and "/uploads/" not in path
+                            and not path.endswith("/analyze")
+                            and not path.endswith("/cancel")
+                        ):
+                            limiter.check("jobs", ip, settings.rate_limit_jobs_per_minute)
+                        else:
+                            limiter.check("api", ip, settings.rate_limit_api_per_minute)
+                    except RateLimitError as exc:
+                        return JSONResponse(
+                            status_code=exc.status_code,
+                            content={
+                                "code": exc.code,
+                                "message": exc.message,
+                                "recovery_hint": exc.recovery_hint,
+                            },
+                            headers={"Retry-After": "60"},
+                        )
+        return await call_next(request)
+
+    @app.middleware("http")
     async def security_headers_middleware(request: Request, call_next):
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -131,6 +201,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
+        if settings.is_cloud or settings.cookie_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+            response.headers.setdefault("Content-Security-Policy", _CLOUD_CSP)
         return response
 
     @app.exception_handler(DocMorphError)
@@ -157,22 +232,50 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             },
         )
 
-    @app.get("/", include_in_schema=False)
-    async def root() -> dict[str, str]:
-        return {
-            "app": settings.app_name,
-            "tagline": settings.app_tagline,
-            "version": settings.app_version,
-            "docs": "/docs",
-            "health": f"{settings.api_prefix}/health",
-            "capabilities": f"{settings.api_prefix}/capabilities",
-        }
-
     app.include_router(system_router, prefix=settings.api_prefix)
     app.include_router(uploads_router, prefix=settings.api_prefix)
     app.include_router(documents_router, prefix=settings.api_prefix)
     app.include_router(jobs_router, prefix=settings.api_prefix)
     app.include_router(tools_router, prefix=settings.api_prefix)
+
+    if frontend_dist is not None:
+        assets_dir = frontend_dist / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str):
+            # Never swallow unknown API routes with index.html.
+            api_prefix_bare = settings.api_prefix.lstrip("/")
+            if full_path == api_prefix_bare or full_path.startswith(f"{api_prefix_bare}/"):
+                return JSONResponse(
+                    status_code=404,
+                    content={"code": "NOT_FOUND", "message": "API endpoint not found."},
+                )
+            if full_path:
+                try:
+                    candidate = ensure_within_directory(frontend_dist, frontend_dist / full_path)
+                    if candidate.is_file():
+                        return FileResponse(path=candidate)
+                except DocMorphError:
+                    return JSONResponse(
+                        status_code=400,
+                        content={"code": "INVALID_PATH", "message": "Invalid asset path."},
+                    )
+            return FileResponse(path=frontend_dist / "index.html", media_type="text/html")
+    else:
+
+        @app.get("/", include_in_schema=False)
+        async def root() -> dict[str, str]:
+            return {
+                "app": settings.app_name,
+                "tagline": settings.app_tagline,
+                "version": settings.app_version,
+                "docs": "/docs",
+                "health": f"{settings.api_prefix}/health",
+                "capabilities": f"{settings.api_prefix}/capabilities",
+            }
+
     return app
 
 

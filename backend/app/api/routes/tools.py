@@ -124,7 +124,7 @@ class ConvertRequest(BaseModel):
 
 
 @router.post("/smart-replace/analyze", summary="Detect Smart Replace matches before export")
-async def smart_replace_analyze(payload: SmartReplaceAnalyzeRequest, request: Request) -> dict:
+def smart_replace_analyze(payload: SmartReplaceAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
     rules = _to_rules(payload.rules)
@@ -560,7 +560,7 @@ class PageNumbersRequest(BaseModel):
 
 
 @router.post("/smart-replace/dates/analyze", summary="Detect common & ambiguous dates")
-async def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
+def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
     return detect_dates_in_document(
@@ -646,7 +646,7 @@ class WorkspaceApplyRequest(WorkspaceAnalyzeRequest):
     "/smart-replace/workspace/analyze",
     summary="Analyze pending Smart Replace operations (Text, Dates, Page Numbers)",
 )
-async def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
+def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
     return analyze_unified_workspace(

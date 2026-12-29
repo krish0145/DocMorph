@@ -1,9 +1,11 @@
 # DocMorph — Cloud Deployment Plan (Phase 7A Audit)
 
-_Status: **Audit & Planning Only** (no deployment, no code changes, no push)_  
-_Branch: `feature/cloud-deployment` (branched from `main` at `d5157bd`; existing `v1.0.0` tag untouched at `cbba88b`)_  
+_Status: **Phase 7B Complete (Local Code & Config Ready; Docker Runtime Test Blocked — Docker Not Installed)**_  
+_Branch: `feature/cloud-deployment` (existing `v1.0.0` tag untouched at `cbba88b`)_  
 _Target Budget: **₹0 / month** (Render Free Web Service, Docker single-origin)_  
-_Date: 2026-12-28_
+_Date: 2026-12-29_
+
+> **Phase 7B update:** Implemented `local`/`cloud` config profiles, bounded chunk streaming, per-IP rate limiting, session/storage/queue caps, single heavy-job semaphore, POSIX process-group timeout cleanup, non-blocking preview/analyze routes, HSTS/CSP, same-origin SPA serving, cloud privacy & AGPL-3.0 UI notices, `Dockerfile`, `.dockerignore`, and `render.yaml`. Verified `72/72` backend pytest, Ruff, `pip check`, `npm audit` (0 vulns), `tsc` + `vite build`, and `pip-audit` (confirmed Pillow `13.1.0` is **not yet published on PyPI** — `13.0.0` remains latest). See [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md). **Docker is not installed locally, so 512 MB / 0.1 CPU container tests are still pending.**
 
 ---
 

@@ -1,0 +1,66 @@
+# Render Blueprint for DocMorph (Free Tier — provisional, verify availability & limits)
+# Deploy ONLY after Phase 7B verification and explicit owner approval.
+services:
+  - type: web
+    name: docmorph
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: DOCMORPH_ENV
+        value: production
+      - key: DOCMORPH_DEPLOYMENT_MODE
+        value: cloud
+      - key: DOCMORPH_TEMP_DIR
+        value: /tmp/docmorph_runtime
+      - key: DOCMORPH_SOURCE_URL
+        value: https://github.com/krish0145/DocMorph
+      - key: DOCMORPH_ALLOWED_HOSTS
+        # Replace with your exact Render hostname (e.g. docmorph.onrender.com)
+        value: docmorph.onrender.com,127.0.0.1,localhost
+      - key: DOCMORPH_CORS_ORIGINS
+        # Replace with your exact HTTPS Render origin
+        value: https://docmorph.onrender.com
+      - key: DOCMORPH_COOKIE_SECURE
+        value: "true"
+      - key: DOCMORPH_TRUST_PROXY_HEADERS
+        value: "true"
+      - key: DOCMORPH_ENABLE_API_DOCS
+        value: "false"
+      - key: DOCMORPH_RATE_LIMIT_ENABLED
+        value: "true"
+      - key: DOCMORPH_MAX_FILE_SIZE_BYTES
+        value: "20971520" # 20 MiB (provisional)
+      - key: DOCMORPH_MAX_COMBINED_UPLOAD_BYTES
+        value: "52428800" # 50 MiB (provisional)
+      - key: DOCMORPH_CHUNK_SIZE_BYTES
+        value: "2097152" # 2 MiB
+      - key: DOCMORPH_MAX_PDF_PAGES
+        value: "100"
+      - key: DOCMORPH_MAX_MERGE_FILES
+        value: "10"
+      - key: DOCMORPH_MAX_OCR_PAGES
+        value: "10"
+      - key: DOCMORPH_MAX_WORKERS
+        value: "1"
+      - key: DOCMORPH_MAX_CONCURRENT_HEAVY_JOBS
+        value: "1"
+      - key: DOCMORPH_MAX_QUEUED_JOBS
+        value: "3"
+      - key: DOCMORPH_MAX_DOCS_PER_SESSION
+        value: "15"
+      - key: DOCMORPH_MAX_RUNTIME_STORAGE_BYTES
+        value: "262144000" # 250 MiB
+      - key: DOCMORPH_OUTPUT_TTL_SECONDS
+        value: "900" # 15 minutes
+      - key: DOCMORPH_UPLOAD_TTL_SECONDS
+        value: "900" # 15 minutes
+      - key: DOCMORPH_CLEANUP_INTERVAL_SECONDS
+        value: "120" # 2 minutes
+      - key: DOCMORPH_MIN_FREE_DISK_BYTES
+        value: "134217728" # 128 MiB
+      - key: DOCMORPH_JOB_TIMEOUT_SECONDS
+        value: "120"

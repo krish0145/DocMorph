@@ -18,7 +18,12 @@ export interface LimitsInfo {
   output_ttl_seconds: number;
   upload_ttl_seconds: number;
   max_workers: number;
+  max_concurrent_heavy_jobs?: number;
+  max_queued_jobs?: number;
+  max_docs_per_session?: number;
+  max_runtime_storage_bytes?: number;
   job_timeout_seconds: number;
+  rate_limit_enabled?: boolean;
   daily_usage_limit: string;
 }
 
@@ -49,6 +54,8 @@ export interface CapabilitiesResponse {
   app: string;
   tagline: string;
   version: string;
+  deployment_mode?: 'local' | 'cloud';
+  source_url?: string;
   license: string;
   limits: LimitsInfo;
   dependencies: {
