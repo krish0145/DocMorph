@@ -12,9 +12,10 @@ from app.config import Settings
 from app.core.exceptions import InsufficientResourcesError, RateLimitError, ServiceBusyError
 from app.core.file_manager import FileManager
 from app.core.job_manager import JobManager
-from app.core.rate_limiter import SlidingWindowRateLimiter
+from app.core.rate_limiter import SlidingWindowRateLimiter, get_client_ip
 from app.core.security import run_safe_subprocess
 from app.main import create_app
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 
@@ -231,3 +232,82 @@ def test_same_origin_spa_serving_and_api_404(tmp_path: Path) -> None:
         missing_api = client.get("/api/v1/does-not-exist")
         assert missing_api.status_code == 404
         assert missing_api.json()["code"] == "NOT_FOUND"
+
+
+def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/v1/test",
+        "headers": [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in headers.items()],
+        "client": (client_host, 12345),
+    }
+    return Request(scope)
+
+
+def test_proxy_spoofing_protection_and_shared_heavy_semaphore(tmp_path: Path) -> None:
+    # Local mode (trust_proxy_headers=False) strictly ignores all proxy headers
+    req_spoof = _fake_request(
+        {
+            "X-Forwarded-For": "1.2.3.4",
+            "True-Client-IP": "5.6.7.8",
+            "CF-Connecting-IP": "9.10.11.12",
+        },
+        client_host="127.0.0.1",
+    )
+    assert get_client_ip(req_spoof, trust_proxy_headers=False) == "127.0.0.1"
+
+    # Render/CF mode prefers spoof-resistant True-Client-IP / CF-Connecting-IP over XFF
+    assert get_client_ip(req_spoof, trust_proxy_headers=True, trusted_proxy_hops=0) == "5.6.7.8"
+    req_cf = _fake_request(
+        {"X-Forwarded-For": "1.2.3.4, 203.0.113.55", "CF-Connecting-IP": "198.51.100.42"}
+    )
+    assert get_client_ip(req_cf, trust_proxy_headers=True, trusted_proxy_hops=0) == "198.51.100.42"
+
+    # Right-to-left hop ignores attacker-injected leftmost X-Forwarded-For entry
+    req_xff = _fake_request({"X-Forwarded-For": "1.2.3.4, 203.0.113.55"})
+    assert get_client_ip(req_xff, trust_proxy_headers=True, trusted_proxy_hops=1) == "203.0.113.55"
+
+    # Invalid spoofed IP falls back safely to socket peer
+    req_bad = _fake_request({"X-Forwarded-For": "not-an-ip"}, client_host="10.0.0.5")
+    assert get_client_ip(req_bad, trust_proxy_headers=True) == "10.0.0.5"
+
+    # Shared heavy_job_semaphore serializes ALL document-processing job operations
+    settings = _cloud_settings(tmp_path, max_workers=2, max_concurrent_heavy_jobs=1)
+    fm = FileManager(settings)
+    fm.ensure_directories()
+    jm = JobManager(settings, fm)
+    try:
+        import threading
+        import time
+
+        active = 0
+        peak = 0
+        lock = threading.Lock()
+
+        def _work(_rec) -> None:
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.15)
+            with lock:
+                active -= 1
+
+        j1 = jm.create_job(session_owner="s1", operation="compress-pdf")
+        j2 = jm.create_job(session_owner="s1", operation="organize-pdf")
+        jm.submit_job(j1, _work)
+        jm.submit_job(j2, _work)
+
+        deadline = time.time() + 10.0
+        while time.time() < deadline and (
+            j1.status.value not in {"completed", "failed"}
+            or j2.status.value not in {"completed", "failed"}
+        ):
+            time.sleep(0.05)
+
+        assert j1.status.value == "completed"
+        assert j2.status.value == "completed"
+        assert peak == 1
+    finally:
+        jm.shutdown()

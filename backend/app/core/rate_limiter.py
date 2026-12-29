@@ -26,15 +26,34 @@ def _is_valid_ip(value: str) -> bool:
         return False
 
 
-def get_client_ip(request: Request, *, trust_proxy_headers: bool = False) -> str:
-    """Resolve client IP safely, reading X-Forwarded-For only behind a trusted proxy."""
+def get_client_ip(
+    request: Request,
+    *,
+    trust_proxy_headers: bool = False,
+    trusted_proxy_hops: int = 0,
+) -> str:
+    """Resolve client IP safely, reading proxy headers only when explicitly trusted.
+
+    When behind Render/Cloudflare (trusted_proxy_hops=0), prefers spoof-resistant
+    True-Client-IP and CF-Connecting-IP headers before falling back to X-Forwarded-For.
+    When behind N standard appending proxies (trusted_proxy_hops>=1), reads the Nth
+    hop from the right so client-injected leftmost X-Forwarded-For entries are ignored.
+    """
     if trust_proxy_headers:
+        for hdr in ("true-client-ip", "cf-connecting-ip"):
+            val = request.headers.get(hdr, "").strip()
+            if val and _is_valid_ip(val):
+                return val
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            # First hop is the original client as appended by Render's ingress proxy.
-            candidate = forwarded.split(",")[0].strip()
-            if _is_valid_ip(candidate):
-                return candidate
+            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+            if parts:
+                if trusted_proxy_hops > 0 and len(parts) >= trusted_proxy_hops:
+                    candidate = parts[-trusted_proxy_hops]
+                else:
+                    candidate = parts[0]
+                if _is_valid_ip(candidate):
+                    return candidate
         real_ip = request.headers.get("x-real-ip", "").strip()
         if real_ip and _is_valid_ip(real_ip):
             return real_ip

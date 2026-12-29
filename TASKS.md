@@ -159,4 +159,12 @@
 - [x] Add `backend/tests/test_phase7b_cloud_security.py` & verify **`pytest` (`72/72` passed)**, `ruff` (0 errors), `pip check`, `tsc` + `vite build` (`9.30s`)
 - [ ] **Blocked locally:** Docker 512 MB / 0.1 CPU container runtime test (Docker not installed on this Windows host)
 - [x] Create `CLOUD_SECURITY_REPORT.md` & update continuity docs
-- [ ] **STOP and wait for user approval before Phase 7C (push / Render deploy)**
+
+### 7C — Constrained Docker Validation & Resource Hardening
+- [x] Audit & close `heavy_job_semaphore` coverage gap (all 14 job ops + 3 `.doc` analyze routes)
+- [x] Harden trusted-proxy IP resolution (`True-Client-IP`/`CF-Connecting-IP` + configurable `DOCMORPH_TRUSTED_PROXY_HOPS`)
+- [x] Audit transitive `ImageMath` usage across installed Python packages & document `CVE-2026-137940` honestly
+- [x] Create `scripts/cloud_smoke_test.py` (12 tools, security, concurrency, memory/OOM/orphan checks, synthetic fixtures only)
+- [x] Create `.github/workflows/cloud-validation.yml` (`--memory=512m --memory-swap=512m --cpus=0.1`)
+- [x] Verify locally (`73/73` pytest, Ruff, `pip check`, frontend build `7.11s`, YAML + AST checks) & write `CLOUD_VALIDATION_REPORT.md`
+- [ ] **Owner approval:** Push `feature/cloud-deployment` to run `cloud-validation.yml` on GitHub Actions (do NOT start Phase 7D automatically)

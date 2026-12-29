@@ -1,0 +1,84 @@
+name: Cloud Docker Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cloud-deployment]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "render.yaml"
+      - "scripts/cloud_smoke_test.py"
+      - ".github/workflows/cloud-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  docker-constrained-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build production Docker image
+        run: |
+          docker build \
+            --build-arg VITE_API_BASE_URL="" \
+            --build-arg VITE_GITHUB_URL="https://github.com/krish0145/DocMorph" \
+            -t docmorph:cloud-test .
+          docker images docmorph:cloud-test --format "Image size: {{.Size}}"
+
+      - name: Run container under Render Free limits (512 MB RAM, no extra swap, 0.1 CPU)
+        run: |
+          docker run -d \
+            --name docmorph-cloud-test \
+            --memory=512m \
+            --memory-swap=512m \
+            --cpus=0.1 \
+            -p 127.0.0.1:10000:10000 \
+            -e PORT=10000 \
+            -e DOCMORPH_ENV=production \
+            -e DOCMORPH_DEPLOYMENT_MODE=cloud \
+            -e DOCMORPH_TEMP_DIR=/tmp/docmorph_runtime \
+            -e DOCMORPH_ALLOWED_HOSTS=127.0.0.1,localhost,docmorph.onrender.com \
+            -e DOCMORPH_CORS_ORIGINS=https://docmorph.onrender.com \
+            -e DOCMORPH_COOKIE_SECURE=true \
+            -e DOCMORPH_TRUST_PROXY_HEADERS=true \
+            -e DOCMORPH_RATE_LIMIT_ENABLED=true \
+            -e DOCMORPH_ENABLE_API_DOCS=false \
+            docmorph:cloud-test
+
+      - name: Run constrained 12-tool & security smoke tests
+        id: smoke
+        continue-on-error: true
+        run: |
+          python3 scripts/cloud_smoke_test.py \
+            --base-url http://127.0.0.1:10000 \
+            --container docmorph-cloud-test \
+            --report cloud-smoke-results.json
+
+      - name: Capture container logs and resource diagnostics
+        if: always()
+        run: |
+          echo "=== Container inspect ==="
+          docker inspect --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' docmorph-cloud-test || true
+          echo "=== Container logs ==="
+          docker logs --tail 200 docmorph-cloud-test || true
+
+      - name: Upload validation report artifact
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cloud-validation-report
+          path: cloud-smoke-results.json
+          if-no-files-found: ignore
+
+      - name: Cleanup container
+        if: always()
+        run: docker rm -f docmorph-cloud-test || true
+
+      - name: Enforce smoke test result
+        if: steps.smoke.outcome != 'success'
+        run: exit 1

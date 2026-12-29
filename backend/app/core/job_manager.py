@@ -224,12 +224,22 @@ class JobManager:
 
         def _runner() -> None:
             record.started_at = time.time()
+            # Every document-processing job shares heavy_job_semaphore so LibreOffice,
+            # Tesseract, pdf2docx, and large PDF renders never overlap past the cloud cap.
             heavy_ops = {
                 "ocr-scanner",
                 "extract-text",
                 "convert-files",
                 "merge-pdf",
+                "split-pdf",
+                "remove-pages",
+                "compress-pdf",
+                "organize-pdf",
+                "extract-images",
+                "add-watermark",
                 "smart-replace",
+                "smart-date-replace",
+                "smart-page-numbers",
                 "smart-replace-workspace",
             }
             acquired_heavy = False

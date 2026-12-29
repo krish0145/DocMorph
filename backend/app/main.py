@@ -163,7 +163,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 )
                 if limiter is not None:
                     ip = get_client_ip(
-                        request, trust_proxy_headers=settings.trust_proxy_headers
+                        request,
+                        trust_proxy_headers=settings.trust_proxy_headers,
+                        trusted_proxy_hops=settings.trusted_proxy_hops,
                     )
                     try:
                         if (

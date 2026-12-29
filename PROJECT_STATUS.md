@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-29 (Phase 7B cloud hardening & Docker config on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-29 (Phase 7C cloud validation workflow & hardening on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7B Complete** (Docker config + cloud security hardening + `local`/`cloud` profiles + same-origin SPA + cloud privacy/AGPL notices; **72/72 pytest green**, **Docker runtime test blocked — Docker not installed locally**). See [CLOUD_DEPLOYMENT_PLAN.md](CLOUD_DEPLOYMENT_PLAN.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7C Complete locally** (added `.github/workflows/cloud-validation.yml`, `scripts/cloud_smoke_test.py`, unified `heavy_job_semaphore` across all 14 jobs + `.doc` analyze routes, proxy-spoofing hardening; **`73/73` pytest green**; constrained `512 MB` / `0.1 CPU` Docker run awaits pushing `feature/cloud-deployment` to GitHub Actions). See [CLOUD_DEPLOYMENT_PLAN.md](CLOUD_DEPLOYMENT_PLAN.md), [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md), and [CLOUD_VALIDATION_REPORT.md](CLOUD_VALIDATION_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

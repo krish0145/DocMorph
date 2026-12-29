@@ -5,6 +5,18 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
+
+### Added
+- Constrained Docker validation workflow (`.github/workflows/cloud-validation.yml`) running the production image under `--memory=512m --memory-swap=512m --cpus=0.1` on `ubuntu-latest` with `permissions: contents: read`.
+- Zero-dependency synthetic smoke test script (`scripts/cloud_smoke_test.py`) covering all 12 tools, non-root execution, SPA/HSTS/CSP/404, LibreOffice + Tesseract (`eng`/`hin`/`guj`), cookie flags, cross-session isolation, oversized chunk cap, per-IP rate limiting, simultaneous heavy-job serialization, POSIX `os.killpg` grandchild cleanup, peak memory (`docker stats`), OOM flag, orphan process check, and temp storage cleanup.
+- `CLOUD_VALIDATION_REPORT.md` distinguishing locally executed tests from pending GitHub Actions container tests.
+
+### Fixed
+- Expanded `heavy_job_semaphore` coverage to **all 14 job operations** (`job_manager.py`) and guarded legacy `.doc` calls inside all 3 synchronous `analyze` routes (`tools.py`) via `_doc_conversion_guard`.
+- Hardened proxy IP resolution (`rate_limiter.py`, `config.py`): prefers `True-Client-IP` / `CF-Connecting-IP` on Render/Cloudflare, adds `DOCMORPH_TRUSTED_PROXY_HOPS` for right-to-left hop selection on standard appending proxies, and strictly ignores proxy headers when `trust_proxy_headers=False`.
+- Verified transitive `ImageMath` scan across installed Python deps and noted honestly that unused imports reduce exposure without replacing an upstream Pillow patch (`73/73` backend pytest passing).
+
 ## [Unreleased] - Phase 7B (`feature/cloud-deployment`)
 
 ### Added
