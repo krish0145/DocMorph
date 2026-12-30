@@ -112,8 +112,9 @@ def test_cross_session_document_access_blocked(client: TestClient) -> None:
 
 
 def test_untrusted_host_header_rejected(client: TestClient) -> None:
-    res = client.get("/api/v1/health", headers={"Host": "evil.example.com"})
+    res = client.get("/api/v1/capabilities", headers={"Host": "evil.example.com"})
     assert res.status_code == 400
+    assert client.get("/", headers={"Host": "evil.example.com"}).status_code == 400
 
 
 def test_disallowed_cors_origin_not_reflected(client: TestClient) -> None:

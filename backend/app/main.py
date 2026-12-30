@@ -52,6 +52,30 @@ _CLOUD_CSP = (
 )
 
 
+class _HealthExemptTrustedHostMiddleware:
+    """Enforce Starlette TrustedHostMiddleware on every route except exact GET/HEAD health probes.
+
+    Render's internal health checker probes port 10000 using an internal IP/host header
+    (e.g. `10.x.x.x:10000`), which is not listed in `DOCMORPH_ALLOWED_HOSTS`. Exempting
+    only the exact read-only health path preserves strict host validation on all other routes.
+    """
+
+    def __init__(self, app, *, allowed_hosts: list[str], health_path: str) -> None:
+        self.inner_app = app
+        self.trusted = TrustedHostMiddleware(app, allowed_hosts=allowed_hosts)
+        self.health_path = health_path
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope.get("method") in {"GET", "HEAD"}
+            and scope.get("path") == self.health_path
+        ):
+            await self.inner_app(scope, receive, send)
+            return
+        await self.trusted(scope, receive, send)
+
+
 async def _periodic_cleanup_loop(
     file_manager: FileManager,
     upload_manager: UploadManager,
@@ -138,11 +162,6 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if settings.enable_api_docs else None,
         openapi_url="/openapi.json" if settings.enable_api_docs else None,
         lifespan=lifespan,
-    )
-
-    app.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=settings.allowed_host_list,
     )
 
     app.add_middleware(
@@ -250,6 +269,14 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                             headers={"Retry-After": str(exc.retry_after_seconds)},
                         )
         return await call_next(request)
+
+    # Register host validation OUTSIDE access_gate and rate_limit so untrusted Host
+    # headers are rejected with HTTP 400 immediately before consuming rate-limit state.
+    app.add_middleware(
+        _HealthExemptTrustedHostMiddleware,
+        allowed_hosts=settings.allowed_host_list,
+        health_path=f"{settings.api_prefix}/health",
+    )
 
     @app.middleware("http")
     async def security_headers_middleware(request: Request, call_next):

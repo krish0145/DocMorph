@@ -7,7 +7,7 @@ import secrets
 import time
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.core.format_manager import build_compatibility_matrix
@@ -75,6 +75,11 @@ async def health_check(request: Request) -> HealthResponse:
         uptime_seconds=round(max(0.0, time.time() - start_time), 2),
         free_disk_bytes=file_manager.get_free_disk_bytes(),
     )
+
+
+@router.head("/health", include_in_schema=False)
+async def health_check_head() -> Response:
+    return Response(status_code=200)
 
 
 @router.get(

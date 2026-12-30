@@ -475,6 +475,60 @@ def test_opt_in_proxy_diagnostics_never_leaks_raw_values(tmp_path: Path) -> None
         assert "diag_secret_xyz" not in raw_text
 
 
+def test_render_internal_health_check_and_strict_host_validation(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html><body>DocMorph Cloud</body></html>", encoding="utf-8")
+
+    settings = _cloud_settings(
+        tmp_path,
+        frontend_dist_dir=str(dist),
+        allowed_hosts="docmorph-992a.onrender.com,127.0.0.1,localhost",
+        cors_origins="https://docmorph-992a.onrender.com",
+        access_gate_token="gate_token_abc",
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        # Internal Render probes & valid public host succeed on exact GET/HEAD /api/v1/health
+        for probe_host in (
+            "10.237.24.252:10000",
+            "10.0.0.1:10000",
+            "docmorph-992a:10000",
+            "docmorph-992a.onrender.com",
+            "127.0.0.1:10000",
+            "localhost:10000",
+        ):
+            r = client.get("/api/v1/health", headers={"Host": probe_host})
+            assert r.status_code == 200, f"Host={probe_host} returned {r.status_code}: {r.text}"
+            assert r.json()["status"] == "ok"
+
+        assert (
+            client.head("/api/v1/health", headers={"Host": "10.237.24.252:10000"}).status_code
+            == 200
+        )
+
+        # Untrusted/internal hosts stay strictly BLOCKED (400) on every other route & method
+        for bad_host in ("evil.example.com", "10.237.24.252:10000"):
+            assert client.get("/", headers={"Host": bad_host}).status_code == 400
+            assert (
+                client.get("/api/v1/capabilities", headers={"Host": bad_host}).status_code == 400
+            )
+            assert client.get("/api/v1/health/", headers={"Host": bad_host}).status_code == 400
+            assert (
+                client.get("/api/v1/health/extra", headers={"Host": bad_host}).status_code == 400
+            )
+            assert client.post("/api/v1/health", headers={"Host": bad_host}).status_code == 400
+
+        # Valid public host still enforces the restricted access gate on non-health routes
+        r_gated = client.get("/", headers={"Host": "docmorph-992a.onrender.com"})
+        assert r_gated.status_code == 401
+        assert r_gated.json()["code"] == "ACCESS_RESTRICTED"
+        r_cap = client.get(
+            "/api/v1/capabilities", headers={"Host": "docmorph-992a.onrender.com"}
+        )
+        assert r_cap.status_code == 401
+
+
 def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:
     scope = {
         "type": "http",

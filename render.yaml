@@ -22,11 +22,11 @@ services:
         # Switch to https://github.com/krish0145/DocMorph after merging to main.
         value: https://github.com/krish0145/DocMorph/tree/feature/cloud-deployment
       - key: DOCMORPH_ALLOWED_HOSTS
-        # Replace with your exact Render hostname (e.g. docmorph.onrender.com)
-        value: docmorph.onrender.com,127.0.0.1,localhost
+        # Replace with your exact Render hostname (current: docmorph-992a.onrender.com)
+        value: docmorph-992a.onrender.com,127.0.0.1,localhost
       - key: DOCMORPH_CORS_ORIGINS
         # Replace with your exact HTTPS Render origin
-        value: https://docmorph.onrender.com
+        value: https://docmorph-992a.onrender.com
       - key: DOCMORPH_COOKIE_SECURE
         value: "true"
       - key: DOCMORPH_TRUST_PROXY_HEADERS

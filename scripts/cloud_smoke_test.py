@@ -592,9 +592,18 @@ def main() -> int:
             st_x, _h, _b = s_sec.get_json(f"/api/v1/documents/{doc_pdf_a['document_id']}/info")
             assert st_x == 403, f"Cross-session access returned {st_x}"
             st_host, _h2, _b2 = s_sec.request(
-                "GET", "/api/v1/health", headers={"Host": "evil.example.com"}
+                "GET", "/api/v1/capabilities", headers={"Host": "evil.example.com"}
             )
-            assert st_host == 400
+            assert st_host == 400, f"Expected 400 for evil Host on capabilities, got {st_host}"
+            # Simulate Render internal health check probe arriving with internal IP Host header
+            st_probe, _hp, bp = s_sec.get_json(
+                "/api/v1/health", headers={"Host": "10.237.24.252:10000"}
+            )
+            assert st_probe == 200 and bp.get("status") == "ok", (st_probe, bp)
+            st_probe_block, _hpb, _bpb = s_sec.request(
+                "GET", "/api/v1/capabilities", headers={"Host": "10.237.24.252:10000"}
+            )
+            assert st_probe_block == 400, f"Internal IP Host must be blocked on non-health routes (got {st_probe_block})"
             st_chunk, _h3, _b3 = s_sec.post_json(
                 "/api/v1/uploads/init",
                 {"filename": "big.txt", "size_bytes": 100, "total_chunks": 1},

@@ -182,4 +182,5 @@
 - [x] Add optional restricted-preview access gate (`DOCMORPH_ACCESS_GATE_TOKEN`; `/api/v1/health` exempted)
 - [x] Update `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `autoDeploy: false`) and write `RENDER_DEPLOYMENT_GUIDE.md`
 - [x] Verify full backend `pytest` (`78` tests), Ruff, `pip check`, frontend build, and `render.yaml` YAML check
-- [ ] **Owner approval:** Push `feature/cloud-deployment`, create restricted Render Free preview, verify live proxy headers & tools, then decide when to open public access
+- [x] **Phase 7D.1:** Reproduce & fix Render internal health-check HTTP `400` (`_HealthExemptTrustedHostMiddleware` for exact `GET`/`HEAD /api/v1/health` only, keeping strict host checks on all other routes, plus smoke-test probe simulation; `79/79` pytest, Ruff, build)
+- [ ] **Owner approval:** Re-deploy restricted Render Free preview after Cloud Docker Validation passes, verify live proxy headers & tools, then decide when to open public access

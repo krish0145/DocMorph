@@ -3,11 +3,11 @@
 _Last updated: 2026-12-29_
 
 ## Current State
-- **Phase:** **Phase 7D Complete locally** on branch `feature/cloud-deployment` (Cloud Docker Validation **#4 & #5 passed 100% green** on `b7e2533`; added signed 32-bit mode-`I` TIFF guard, opt-in non-sensitive proxy diagnostics, optional restricted-preview access gate, updated `render.yaml`, and wrote [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md)). **Not pushed or deployed yet.**
+- **Phase:** **Phase 7D.1 Complete** on branch `feature/cloud-deployment` (fixed Render internal `GET /api/v1/health` HTTP `400` via exact-path `_HealthExemptTrustedHostMiddleware` while keeping strict host validation on all other routes; **`79/79` pytest green**; awaiting owner approval to redeploy on Render after Cloud Docker Validation passes).
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Branch:** `feature/cloud-deployment` (local commit ahead of origin; not merged into `main`)
+- **Active Branch:** `feature/cloud-deployment` (pushed for CI validation only; not merged into `main`)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 7D commit on `feature/cloud-deployment` (see `git log -1`)
+- **Last verified commit:** Phase 7D.1 commit on `feature/cloud-deployment` (see `git log -1`)
 - **Key docs:** `RENDER_DEPLOYMENT_GUIDE.md`, `CLOUD_VALIDATION_REPORT.md`, `CLOUD_DEPLOYMENT_PLAN.md`, `CLOUD_SECURITY_REPORT.md`, `README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PERFORMANCE_REPORT.md`, `SECURITY_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.

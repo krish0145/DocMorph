@@ -40,7 +40,7 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 | `DOCMORPH_DEPLOYMENT_MODE` | `cloud` | Activates cloud profile, limits, HSTS, CSP & notices |
 | `DOCMORPH_TEMP_DIR` | `/tmp/docmorph_runtime` | Writable isolated temp directory |
 | `DOCMORPH_SOURCE_URL` | `https://github.com/krish0145/DocMorph/tree/feature/cloud-deployment` | **AGPL-3.0 Section 13** link matching deployed code |
-| `DOCMORPH_ALLOWED_HOSTS` | `<your-app>.onrender.com,127.0.0.1,localhost` | `TrustedHostMiddleware` (includes loopback for health checks) |
+| `DOCMORPH_ALLOWED_HOSTS` | `<your-app>.onrender.com,127.0.0.1,localhost` | `TrustedHostMiddleware` (exact `GET`/`HEAD /api/v1/health` also accepts Render internal probe hosts) |
 | `DOCMORPH_CORS_ORIGINS` | `https://<your-app>.onrender.com` | Strict same-origin allowlist |
 | `DOCMORPH_COOKIE_SECURE` | `true` | HTTPS-only cookies behind Render TLS |
 | `DOCMORPH_TRUST_PROXY_HEADERS` | `true` | Reads Render/Cloudflare client-IP headers |

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - Phase 7D (`feature/cloud-deployment`)
 
+### Fixed (Phase 7D.1)
+- Resolved Render internal health-check HTTP `400` (`Invalid host header` from `10.237.24.252`): added pure-ASGI `_HealthExemptTrustedHostMiddleware` (`backend/app/main.py`) exempting **only** exact `GET`/`HEAD /api/v1/health` from `TrustedHostMiddleware` while keeping strict host validation on all other routes/subpaths/methods (no wildcard hosts, no weakened access gate or rate limiter).
+- Added `HEAD` support to `/api/v1/health` (`system.py`), updated `render.yaml` hostname (`docmorph-992a.onrender.com`), added regression tests (`test_phase5_security.py`, `test_phase7b_cloud_security.py`), and added internal probe simulation to `scripts/cloud_smoke_test.py`.
+
 ### Added
 - Defense-in-depth `validate_tiff_safety()` (`backend/app/core/security.py`) rejecting signed 32-bit mode-`I` TIFFs (`UNSAFE_TIFF_FORMAT`) as an interim mitigation for `CVE-2026-137940` while `pillow 13.0.0` remains latest on PyPI.
 - Opt-in non-sensitive `GET /api/v1/diagnostics/proxy` (`system.py`), disabled by default and gated by `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` + `DOCMORPH_DIAG_TOKEN`, returning header-presence metadata without raw IPs, tokens, or PII.
