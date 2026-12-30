@@ -33,31 +33,34 @@ def get_client_ip(
     trust_proxy_headers: bool = False,
     trusted_proxy_hops: int = 0,
 ) -> str:
-    """Resolve client IP safely, reading proxy headers only when explicitly trusted.
+    """Resolve client IP conservatively without trusting client-controlled leftmost XFF.
 
-    When behind Render/Cloudflare (trusted_proxy_hops=0), prefers spoof-resistant
-    True-Client-IP and CF-Connecting-IP headers before falling back to X-Forwarded-For.
-    When behind N standard appending proxies (trusted_proxy_hops>=1), reads the Nth
-    hop from the right so client-injected leftmost X-Forwarded-For entries are ignored.
+    - Local mode (`trust_proxy_headers=False`): ignores all proxy headers and returns
+      the direct socket peer address.
+    - Render/Cloudflare (`trust_proxy_headers=True`, `trusted_proxy_hops=0`): accepts
+      only edge-overwritten `True-Client-IP` / `CF-Connecting-IP`. Because Render/CF
+      appends to client-supplied `X-Forwarded-For`, leftmost XFF is NEVER trusted; if
+      edge headers are absent or malformed, falls back conservatively to socket peer.
+    - Standard appending proxies (`trust_proxy_headers=True`, `trusted_proxy_hops>=1`):
+      selects the Nth hop from the right (`parts[-trusted_proxy_hops]`) only when
+      enough hops are present, falling back to valid `X-Real-IP` or socket peer.
     """
     if trust_proxy_headers:
         for hdr in ("true-client-ip", "cf-connecting-ip"):
             val = request.headers.get(hdr, "").strip()
             if val and _is_valid_ip(val):
                 return val
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-            if parts:
-                if trusted_proxy_hops > 0 and len(parts) >= trusted_proxy_hops:
+        if trusted_proxy_hops > 0:
+            forwarded = request.headers.get("x-forwarded-for", "")
+            if forwarded:
+                parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+                if len(parts) >= trusted_proxy_hops:
                     candidate = parts[-trusted_proxy_hops]
-                else:
-                    candidate = parts[0]
-                if _is_valid_ip(candidate):
-                    return candidate
-        real_ip = request.headers.get("x-real-ip", "").strip()
-        if real_ip and _is_valid_ip(real_ip):
-            return real_ip
+                    if _is_valid_ip(candidate):
+                        return candidate
+            real_ip = request.headers.get("x-real-ip", "").strip()
+            if real_ip and _is_valid_ip(real_ip):
+                return real_ip
     if request.client and request.client.host:
         return request.client.host
     return "unknown"

@@ -111,6 +111,18 @@ def _extract_from_docx(
             w, h = 0, 0
             try:
                 with Image.open(io.BytesIO(raw)) as im:
+                    # Skip signed 32-bit mode-I rasters as defense-in-depth (CVE-2026-137940)
+                    if im.mode in {
+                        "I",
+                        "I;32",
+                        "I;32S",
+                        "I;32L",
+                        "I;32B",
+                        "I;32N",
+                        "I;32BS",
+                        "I;32NS",
+                    }:
+                        continue
                     w, h = im.size
             except Exception:
                 continue

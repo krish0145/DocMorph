@@ -5,6 +5,17 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7F (`feature/cloud-deployment`)
+
+### Security
+- **Conservative proxy IP fallback (`rate_limiter.py`, `system.py`):** Never trusts client-controlled leftmost `X-Forwarded-For` values. With `trusted_proxy_hops=0` (Render/Cloudflare default), accepts only edge-overwritten `True-Client-IP` / `CF-Connecting-IP` and falls back to socket peer if absent or malformed; reads `X-Forwarded-For` right-to-left (`parts[-trusted_proxy_hops]`) and `X-Real-IP` only when `trusted_proxy_hops >= 1` and sufficient hops exist.
+- **Minimized cloud health response (`system.py`, `schemas/common.py`, `frontend/src/types/api.ts`, `BackendStatusStrip.tsx`):** Public cloud `GET /api/v1/health` now returns strictly `{"status": "ok", "app": "DocMorph", "version": "1.0.0"}` (`response_model_exclude_none=True`); full operational fields remain preserved in `local` mode and `HEAD /api/v1/health` remains `200`.
+- **Pillow `CVE-2026-137940` defense-in-depth (`image_extractor.py`):** Audited all 9 `Image.open` sites and added signed 32-bit mode-`I` raster skipping for embedded `word/media/*` images. Re-verified `pip-audit` (`pillow 13.0.0`, `fix_versions: []` — upstream patch still pending) and `npm audit` (`0` vulnerabilities).
+
+### Verified
+- Phase 7E live Render Free checks passed on `https://docmorph-992a.onrender.com` (12/12 tools, `Secure; HttpOnly; SameSite=Lax` cookies, cross-session `GET`/`DELETE` `403`, cleanups `200`, post-cleanup `404`, docs & invalid diag token `404`, proxy header behavior recorded).
+- Added Phase 7F regression tests (`80/80` backend pytest passed in `90.40s`, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` `7.41s`, `scripts/cloud_smoke_test.py` updated to assert minimized cloud health keys).
+
 ## [Unreleased] - Phase 7D (`feature/cloud-deployment`)
 
 ### Fixed (Phase 7D.1)

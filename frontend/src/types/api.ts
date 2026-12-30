@@ -2,10 +2,10 @@ export interface HealthResponse {
   status: string;
   app: string;
   version: string;
-  environment: string;
-  uptime_seconds: number;
-  free_disk_bytes: number;
-  job_persistence: string;
+  environment?: string;
+  uptime_seconds?: number;
+  free_disk_bytes?: number;
+  job_persistence?: string;
 }
 
 export interface LimitsInfo {

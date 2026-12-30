@@ -17,10 +17,10 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     app: str
     version: str
-    environment: str
-    uptime_seconds: float
-    free_disk_bytes: int
-    job_persistence: str = "in-memory (resets on restart)"
+    environment: str | None = None
+    uptime_seconds: float | None = None
+    free_disk_bytes: int | None = None
+    job_persistence: str | None = None
 
 
 class LimitsSchema(BaseModel):

@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-30 (Phase 7D.1 Render internal health-check host fix on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-30 (Phase 7F final pre-launch security hardening on `feature/cloud-deployment`; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7D.1 Complete** (reproduced & fixed Render internal `GET /api/v1/health` HTTP `400` caused by `TrustedHostMiddleware` rejecting `10.x.x.x:10000`; added exact-path `_HealthExemptTrustedHostMiddleware` preserving strict host checks on all other routes + `HEAD /api/v1/health` support + smoke test simulation; **`79/79` pytest green**; pushed to trigger Cloud Docker Validation). See [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7F Complete** (Phase 7E live Render Free verification passed on `https://docmorph-992a.onrender.com`: 12/12 tools, cookie flags, session isolation, docs `404`, proxy topology; Phase 7F hardened proxy IP fallback to never trust leftmost XFF, minimized cloud `/api/v1/health` to `status`/`app`/`version`, added mode-`I` embedded DOCX guard in `image_extractor.py`, audited all 9 `Image.open` sites; **`80/80` pytest green**, `ruff` clean, frontend build `7.41s`, `npm audit` 0, `pip-audit` 1 unpatched upstream `CVE-2026-137940`). Pushed to `feature/cloud-deployment` for Cloud Docker Validation; access gate remains enabled pending owner approval to redeploy/remove diag vars/launch publicly. See [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

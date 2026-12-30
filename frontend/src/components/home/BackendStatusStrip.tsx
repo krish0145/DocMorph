@@ -36,8 +36,14 @@ export function BackendStatusStrip({ status }: { status: BackendStatusState }) {
             <p className="text-xs text-dm-muted">
               {status.online && status.capabilities
                 ? `${
-                    status.capabilities.deployment_mode === 'cloud' ? 'Provisional cloud limits' : 'Configured ceiling'
-                  }: ${formatBytes(status.capabilities.limits.max_file_size_bytes)}/file · ${status.capabilities.limits.max_pdf_pages.toLocaleString()} pages · ${formatBytes(status.health?.free_disk_bytes ?? 0)} free disk · In-memory job state`
+                    status.capabilities.deployment_mode === 'cloud'
+                      ? 'Provisional cloud limits'
+                      : 'Configured ceiling'
+                  }: ${formatBytes(status.capabilities.limits.max_file_size_bytes)}/file · ${status.capabilities.limits.max_pdf_pages.toLocaleString()} pages${
+                    typeof status.health?.free_disk_bytes === 'number'
+                      ? ` · ${formatBytes(status.health.free_disk_bytes)} free disk`
+                      : ''
+                  } · In-memory job state`
                 : status.error || 'Connecting to /api/v1/health and /api/v1/capabilities'}
             </p>
           </div>

@@ -144,7 +144,7 @@ def test_rate_limiting_and_health_exemption(tmp_path: Path) -> None:
     )
     app = create_app(settings)
     with TestClient(app) as client:
-        hdrs = {"X-Forwarded-For": "198.51.100.7, 10.0.0.1"}
+        hdrs = {"True-Client-IP": "198.51.100.7", "X-Forwarded-For": "198.51.100.7, 10.0.0.1"}
         for _ in range(2):
             r = client.post(
                 "/api/v1/uploads/init",
@@ -161,13 +161,27 @@ def test_rate_limiting_and_health_exemption(tmp_path: Path) -> None:
         ra_val = blocked.headers.get("retry-after", "")
         assert ra_val.isdigit() and 1 <= int(ra_val) <= 60
 
-        # Different forwarded IP is unaffected
+        # Different trusted edge client IP is unaffected
         other = client.post(
             "/api/v1/uploads/init",
             json={"filename": "r.txt", "size_bytes": 10, "total_chunks": 1},
-            headers={"X-Forwarded-For": "198.51.100.8"},
+            headers={"True-Client-IP": "198.51.100.8"},
         )
         assert other.status_code == 200
+
+        # Missing True-Client-IP/CF-Connecting-IP: rotating spoofed XFF must NOT bypass 429!
+        for fake_idx in range(2):
+            client.post(
+                "/api/v1/uploads/init",
+                json={"filename": "x.txt", "size_bytes": 10, "total_chunks": 1},
+                headers={"X-Forwarded-For": f"203.0.113.{fake_idx + 1}"},
+            )
+        spoof_blocked = client.post(
+            "/api/v1/uploads/init",
+            json={"filename": "x.txt", "size_bytes": 10, "total_chunks": 1},
+            headers={"X-Forwarded-For": "203.0.113.99"},
+        )
+        assert spoof_blocked.status_code == 429
 
         # Health endpoint is never rate limited
         assert client.get("/api/v1/health", headers=hdrs).status_code == 200
@@ -529,6 +543,33 @@ def test_render_internal_health_check_and_strict_host_validation(tmp_path: Path)
         assert r_cap.status_code == 401
 
 
+def test_cloud_health_response_minimized_and_local_preserved(tmp_path: Path) -> None:
+    cloud_app = create_app(_cloud_settings(tmp_path / "cloud"))
+    with TestClient(cloud_app) as client:
+        res = client.get("/api/v1/health")
+        assert res.status_code == 200
+        body = res.json()
+        assert body == {"status": "ok", "app": "DocMorph", "version": "1.0.0"}
+        assert "free_disk_bytes" not in body
+        assert "uptime_seconds" not in body
+        assert "environment" not in body
+        assert "job_persistence" not in body
+        assert client.head("/api/v1/health").status_code == 200
+
+    local_app = create_app(
+        Settings(env="test", deployment_mode="local", temp_dir=str(tmp_path / "local"))
+    )
+    with TestClient(local_app) as client:
+        res = client.get("/api/v1/health")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "ok"
+        assert body["environment"] == "test"
+        assert isinstance(body["uptime_seconds"], (int, float))
+        assert isinstance(body["free_disk_bytes"], int)
+        assert "in-memory" in body["job_persistence"]
+
+
 def _fake_request(headers: dict[str, str], client_host: str = "10.0.0.99") -> Request:
     scope = {
         "type": "http",
@@ -566,6 +607,32 @@ def test_proxy_spoofing_protection_and_shared_heavy_semaphore(tmp_path: Path) ->
     # Invalid spoofed IP falls back safely to socket peer
     req_bad = _fake_request({"X-Forwarded-For": "not-an-ip"}, client_host="10.0.0.5")
     assert get_client_ip(req_bad, trust_proxy_headers=True) == "10.0.0.5"
+
+    # Missing True-Client-IP/CF-Connecting-IP with trusted_proxy_hops=0 NEVER trusts leftmost XFF
+    req_xff_only = _fake_request(
+        {"X-Forwarded-For": "203.0.113.99, 172.71.10.2, 10.0.0.8"},
+        client_host="10.0.0.5",
+    )
+    assert get_client_ip(req_xff_only, trust_proxy_headers=True, trusted_proxy_hops=0) == "10.0.0.5"
+
+    # Too few XFF hops relative to trusted_proxy_hops falls back to socket peer
+    req_short = _fake_request(
+        {"X-Forwarded-For": "203.0.113.99, 172.71.10.2"},
+        client_host="10.0.0.5",
+    )
+    assert get_client_ip(req_short, trust_proxy_headers=True, trusted_proxy_hops=3) == "10.0.0.5"
+
+    # Malformed True-Client-IP skips to valid CF-Connecting-IP, then socket peer if both malformed
+    req_malformed = _fake_request(
+        {"True-Client-IP": "garbage", "CF-Connecting-IP": "198.51.100.44"},
+        client_host="10.0.0.5",
+    )
+    assert get_client_ip(req_malformed, trust_proxy_headers=True) == "198.51.100.44"
+    req_all_bad = _fake_request(
+        {"True-Client-IP": "bad", "CF-Connecting-IP": "999.999.999.999", "X-Real-IP": "nope"},
+        client_host="10.0.0.5",
+    )
+    assert get_client_ip(req_all_bad, trust_proxy_headers=True) == "10.0.0.5"
 
     # Shared heavy_job_semaphore serializes ALL document-processing job operations
     settings = _cloud_settings(tmp_path, max_workers=2, max_concurrent_heavy_jobs=1)

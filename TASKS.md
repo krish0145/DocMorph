@@ -183,4 +183,17 @@
 - [x] Update `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `autoDeploy: false`) and write `RENDER_DEPLOYMENT_GUIDE.md`
 - [x] Verify full backend `pytest` (`78` tests), Ruff, `pip check`, frontend build, and `render.yaml` YAML check
 - [x] **Phase 7D.1:** Reproduce & fix Render internal health-check HTTP `400` (`_HealthExemptTrustedHostMiddleware` for exact `GET`/`HEAD /api/v1/health` only, keeping strict host checks on all other routes, plus smoke-test probe simulation; `79/79` pytest, Ruff, build)
-- [ ] **Owner approval:** Re-deploy restricted Render Free preview after Cloud Docker Validation passes, verify live proxy headers & tools, then decide when to open public access
+
+### 7E — Live Render Security Verification (`docmorph-992a.onrender.com`)
+- [x] All 12 tools passed manual online testing on Render Free (`512 MB RAM`, `0.1 CPU`)
+- [x] Verified `Secure; HttpOnly; SameSite=Lax` cookies, owner `200`, cross-session `GET`/`DELETE` `403`, cleanups `200`, post-cleanup `404`
+- [x] Verified `/docs`, `/redoc`, `/openapi.json`, and invalid diagnostic token all return `404`
+- [x] Verified proxy behavior (`true-client-ip`, `https`, `CF-Connecting-IP` spoof → Cloudflare 1000, `XFF` spoof hop count `3 → 4`)
+
+### 7F — Final Security Hardening Before Public Launch
+- [x] Harden `get_client_ip()` and `proxy_header_diagnostics()` to never trust client-controlled leftmost `X-Forwarded-For` (`trusted_proxy_hops=0` falls back conservatively to socket peer if edge headers are absent/malformed)
+- [x] Minimize cloud `GET /api/v1/health` to `{"status","app","version"}` while keeping full local-mode metadata & `HEAD` `200` (updated `BackendStatusStrip.tsx`, `types/api.ts`, `scripts/cloud_smoke_test.py`)
+- [x] Audit all 9 `Image.open` sites; add defense-in-depth mode-`I` skip to `image_extractor.py`; re-verify `pip-audit` (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`) and `npm audit` (`0` vulnerabilities)
+- [x] Add regression tests (`80/80` pytest passed, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` `7.41s`)
+- [x] Update `CLOUD_SECURITY_REPORT.md`, `RENDER_DEPLOYMENT_GUIDE.md`, `PROJECT_STATUS.md`, `TASKS.md`, `HANDOVER.md`, and `CHANGELOG.md`
+- [ ] **Owner approval:** Confirm GitHub Actions Cloud Docker Validation passes, remove `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` & `DOCMORPH_DIAG_TOKEN`, redeploy Render, and remove `DOCMORPH_ACCESS_GATE_TOKEN` only when ready for public launch

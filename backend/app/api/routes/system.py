@@ -62,9 +62,21 @@ def _build_tool_catalog(deps: dict) -> list[ToolCapability]:
     ]
 
 
-@router.get("/health", response_model=HealthResponse, summary="Backend health check")
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    response_model_exclude_none=True,
+    summary="Backend health check",
+)
 async def health_check(request: Request) -> HealthResponse:
     settings = request.app.state.settings
+    if settings.is_cloud:
+        # Minimize unauthenticated public cloud health output (no disk/uptime/env metadata).
+        return HealthResponse(
+            status="ok",
+            app=settings.app_name,
+            version=settings.app_version,
+        )
     file_manager = request.app.state.file_manager
     start_time: float = request.app.state.start_time
     return HealthResponse(
@@ -74,6 +86,7 @@ async def health_check(request: Request) -> HealthResponse:
         environment=settings.env,
         uptime_seconds=round(max(0.0, time.time() - start_time), 2),
         free_disk_bytes=file_manager.get_free_disk_bytes(),
+        job_persistence="in-memory (resets on restart)",
     )
 
 
@@ -181,19 +194,15 @@ async def proxy_header_diagnostics(request: Request) -> JSONResponse:
         elif cf_ip and _valid_ip(cf_ip):
             selected_source = "cf-connecting-ip"
             selected_ip = _valid_ip(cf_ip)
-        elif xff_parts:
-            idx = (
-                -settings.trusted_proxy_hops
-                if settings.trusted_proxy_hops > 0 and len(xff_parts) >= settings.trusted_proxy_hops
-                else 0
-            )
-            cand = _valid_ip(xff_parts[idx])
-            if cand:
-                selected_source = "x-forwarded-for"
-                selected_ip = cand
-        elif real_ip and _valid_ip(real_ip):
-            selected_source = "x-real-ip"
-            selected_ip = _valid_ip(real_ip)
+        elif settings.trusted_proxy_hops > 0:
+            if xff_parts and len(xff_parts) >= settings.trusted_proxy_hops:
+                cand = _valid_ip(xff_parts[-settings.trusted_proxy_hops])
+                if cand:
+                    selected_source = "x-forwarded-for"
+                    selected_ip = cand
+            if selected_source == "socket" and real_ip and _valid_ip(real_ip):
+                selected_source = "x-real-ip"
+                selected_ip = _valid_ip(real_ip)
 
     return JSONResponse(
         content={

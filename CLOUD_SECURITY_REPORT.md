@@ -40,9 +40,45 @@ Phase 7B implemented Docker packaging, `local` vs `cloud` configuration profiles
 | **Log hygiene** | Audited via `git grep logger\. backend/app` | Only 5 log lines across the backend; zero filenames, document contents, extracted text, or PII logged. |
 
 ## 4. Phase 7D Pre-Deployment Mitigations & Remaining Risks
-1. **Pillow `CVE-2026-137940` (mitigated defense-in-depth; upstream patch still pending):** Verified `13.0.0` remains latest on PyPI (`2026-12-29`). `validate_tiff_safety()` in `backend/app/core/security.py` inspects **every** frame (up to 64 frames; TIFFs with `>64` frames are rejected with `TOO_MANY_TIFF_FRAMES`) and blocks signed 32-bit mode-`I` TIFFs (`UNSAFE_TIFF_FORMAT`) at upload validation before decoding pixel buffers. `pdf_compressor.py` also skips mode-`I` embedded rasters. **Remaining limitation:** embedded/nested exotic TIFF streams inside arbitrary container formats are not re-parsed at upload time; upgrading Pillow to `13.1.0+` once published on PyPI remains required. Combined with zero `PIL.ImageMath` usage across DocMorph and installed dependencies, risk is strongly reduced.
+1. **Pillow `CVE-2026-137940` (mitigated defense-in-depth; upstream patch still pending):** Verified `13.0.0` remains latest on PyPI (`2026-12-30`; `pip-audit` reports `"fix_versions": []`). `validate_tiff_safety()` in `backend/app/core/security.py` inspects **every** frame (up to 64 frames; TIFFs with `>64` frames are rejected with `TOO_MANY_TIFF_FRAMES`) and blocks signed 32-bit mode-`I` TIFFs (`UNSAFE_TIFF_FORMAT`) at upload validation before decoding pixel buffers. `pdf_compressor.py` and `image_extractor.py` also skip mode-`I` embedded rasters. **Remaining limitation:** this is defense-in-depth only and is **not** complete mitigation — nested exotic TIFF streams inside arbitrary containers are not re-parsed at upload time; upgrading Pillow to `13.1.0+` once published on PyPI remains required.
 2. **Render trusted-proxy verification ready (disabled by default):** Opt-in `GET /api/v1/diagnostics/proxy` (gated by `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS=true` + `DOCMORPH_DIAG_TOKEN`) verifies live header topology (`True-Client-IP`, `CF-Connecting-IP`, `X-Forwarded-For` hop count, `X-Forwarded-Proto`) without exposing raw IPs or secrets. Remove both env vars immediately after verifying on Render.
 3. **Restricted initial deployment gate (disabled by default; no URL token leakage):** Optional `DOCMORPH_ACCESS_GATE_TOKEN` keeps the initial Render preview private (`401` with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; `/api/v1/health` exempted). **Query-string tokens (`?access=...`) are rejected** to prevent leakage in proxy/Uvicorn logs, browser history, or `Referer` headers — accepts only `X-DocMorph-Access` header or `HttpOnly; Secure; SameSite=Lax` cookie issued via `POST /api/v1/access/login` JSON body.
 4. **Render internal health-check host scoping (Phase 7D.1):** `_HealthExemptTrustedHostMiddleware` (`backend/app/main.py`) exempts **only** exact read-only `GET`/`HEAD /api/v1/health` from `TrustedHostMiddleware` so Render's internal probe (`10.x.x.x:10000`) returns `200 OK` without allowing wildcard hosts. All other routes, subpaths, and methods (`/`, `/api/v1/capabilities`, `/api/v1/health/`, `/api/v1/health/extra`, `POST /api/v1/health`) stay strictly host-validated (`400 Bad Request`).
 5. **Two independent constrained Docker runs passed (`b7e2533`):** Validation #4 and #5 passed under `512 MiB` RAM, no extra swap, and `0.1 CPU`.
 6. **Ephemeral cloud state:** In-memory session/job/rate-limiter state resets on container restart or 15-minute Render Free idle spin-down; standard OS deletion does not guarantee secure disk erasure.
+
+## 5. Phase 7E Live Render Verification & Phase 7F Hardening (2026-12-30)
+
+### Live Verification Summary (`https://docmorph-992a.onrender.com`)
+- All 12 tools passed manual online testing on Render Free (`512 MB RAM`, `0.1 CPU`).
+- Session cookies verified with `Secure; HttpOnly; SameSite=Lax`.
+- Independent session isolation verified live: session creation `200`, owner `GET` `200`, cross-session `GET` and `DELETE` both `403`, both synthetic cleanups `200`, post-cleanup `GET` `404`.
+- Production API docs (`/docs`, `/redoc`, `/openapi.json`) all returned `404`; invalid `X-DocMorph-Diag-Token` returned `404`.
+- Proxy header behavior observed live:
+  - Baseline: `selected_source: true-client-ip`, `ip_version: 4`, `xff_hop_count: 3`, `forwarded_proto: https`.
+  - Spoofed `CF-Connecting-IP`: rejected with **Cloudflare error 1000**.
+  - Spoofed `True-Client-IP`: metadata unchanged (`ip_version: 4`).
+  - Spoofed `X-Forwarded-For`: `xff_hop_count` rose `3 → 4`, confirming Render/Cloudflare **appends** rather than stripping client `X-Forwarded-For`.
+
+### Phase 7F Hardening Changes
+| Area | Change |
+| :--- | :--- |
+| **Conservative proxy IP selection** | Updated `get_client_ip()` (`backend/app/core/rate_limiter.py`) and `proxy_header_diagnostics()` (`backend/app/api/routes/system.py`) so leftmost client-controlled `X-Forwarded-For` is **never** trusted. When `trusted_proxy_hops=0` (Render/Cloudflare default), only edge-overwritten `True-Client-IP` / `CF-Connecting-IP` are accepted; if absent or malformed, resolution falls back conservatively to socket peer (`request.client.host`). Right-to-left XFF (`parts[-trusted_proxy_hops]`) and `X-Real-IP` are used only when `trusted_proxy_hops >= 1` and sufficient hops exist. |
+| **Uvicorn `--forwarded-allow-ips=*` trust boundary** | Retained in `Dockerfile` solely so Uvicorn detects `X-Forwarded-Proto: https` behind Render's dynamic internal `10.x.x.x` ingress CIDR. Safe **only** while container port `10000` is unreachable directly from the public internet; do not reuse this flag on deployments exposing the container port directly. |
+| **Minimized public cloud health endpoint** | `GET /api/v1/health` now uses `response_model_exclude_none=True` and returns strictly `{"status": "ok", "app": "DocMorph", "version": "1.0.0"}` in `cloud` mode (omitting `environment`, `uptime_seconds`, `free_disk_bytes`, and `job_persistence`), while keeping full metadata in `local` mode and `HEAD /api/v1/health` `200`. Updated `frontend/src/types/api.ts`, `BackendStatusStrip.tsx`, and `scripts/cloud_smoke_test.py`. |
+| **Pillow `CVE-2026-137940` audit (all 9 `Image.open` sites)** | Audited every `Image.open` call in `backend/app`: `core/security.py` (`validate_tiff_safety`), `services/pdf_compressor.py`, `services/image_extractor.py` (added signed 32-bit mode-`I` skip for embedded `word/media/*` rasters), `services/text_extractor.py` (internal PyMuPDF PNGs only), and top-level validated uploads (`file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `watermark_service.py`). `pip-audit` confirms `13.0.0` remains unpatched (`fix_versions: []`); zero `PIL.ImageMath` references exist in DocMorph or installed packages. |
+| **Regression tests** | Added tests for missing trusted headers + spoofed XFF rotation (`429` not bypassed), insufficient XFF hops, malformed IP fallback, minimized cloud health vs preserved local health. |
+
+### Phase 7F Verification Results
+- **Backend `pytest -q`:** **`80 passed in 90.40s`** (0 warnings, 0 skipped).
+- **Backend `ruff check app tests`:** **`All checks passed!`**
+- **Backend `pip check`:** **`No broken requirements found.`**
+- **Frontend `npm run typecheck && npm run build`:** **Passed (`7.41s`)**.
+- **`npm audit`:** **`found 0 vulnerabilities`**.
+- **`pip-audit --format json`:** **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `fix_versions: []`); `0` advisories across all other 68 Python packages.
+- **Constrained Docker validation:** Runs automatically on GitHub Actions (`cloud-validation.yml`) after push to `feature/cloud-deployment`.
+
+### Remaining Pre-Launch Operational Actions
+- Keep `DOCMORPH_ACCESS_GATE_TOKEN` active until owner approves public launch.
+- Remove `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` from Render before opening public access.
+- Monitor PyPI for Pillow `13.1.0+` and upgrade immediately when released.

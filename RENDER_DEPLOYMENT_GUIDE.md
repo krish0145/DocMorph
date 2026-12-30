@@ -43,8 +43,8 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 | `DOCMORPH_ALLOWED_HOSTS` | `<your-app>.onrender.com,127.0.0.1,localhost` | `TrustedHostMiddleware` (exact `GET`/`HEAD /api/v1/health` also accepts Render internal probe hosts) |
 | `DOCMORPH_CORS_ORIGINS` | `https://<your-app>.onrender.com` | Strict same-origin allowlist |
 | `DOCMORPH_COOKIE_SECURE` | `true` | HTTPS-only cookies behind Render TLS |
-| `DOCMORPH_TRUST_PROXY_HEADERS` | `true` | Reads Render/Cloudflare client-IP headers |
-| `DOCMORPH_TRUSTED_PROXY_HOPS` | `0` | Render/Cloudflare convention (`True-Client-IP` / `CF-Connecting-IP`) |
+| `DOCMORPH_TRUST_PROXY_HEADERS` | `true` | Reads Render/Cloudflare edge-overwritten client-IP headers |
+| `DOCMORPH_TRUSTED_PROXY_HOPS` | `0` | Render/Cloudflare convention (`True-Client-IP` / `CF-Connecting-IP` only; leftmost XFF is **never** trusted because Render/CF appends to client XFF; falls back to socket peer if edge headers are absent/malformed) |
 | `DOCMORPH_ENABLE_API_DOCS` | `false` | Returns `404` JSON on `/docs`, `/redoc`, `/openapi.json` |
 | `DOCMORPH_RATE_LIMIT_ENABLED` | `true` | Enables sliding-window per-IP rate limiting |
 | `DOCMORPH_RATE_LIMIT_JOB_STATUS_PER_MINUTE` | `60` | Dedicated bounded polling bucket |
@@ -107,9 +107,17 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 
 ---
 
-## 4. Going Public Checklist (After Restricted Testing Passes)
+## 4. Phase 7E Live Verification Status (`docmorph-992a.onrender.com`)
+- [x] Health endpoint returns minimized cloud payload `{"status":"ok","app":"DocMorph","version":"1.0.0"}` (Phase 7F; no disk/uptime/env metadata).
+- [x] All 12 tools passed manual online testing.
+- [x] Cookies verified `Secure; HttpOnly; SameSite=Lax`; cross-session `GET`/`DELETE` return `403`; post-cleanup `GET` returns `404`.
+- [x] `/docs`, `/redoc`, `/openapi.json`, and invalid diagnostic token all return `404`.
+- [x] Proxy check verified `selected_source: true-client-ip`, `forwarded_proto: https`, Cloudflare error `1000` on spoofed `CF-Connecting-IP`, and `xff_hop_count` `3 → 4` on spoofed `X-Forwarded-For` (mitigated in Phase 7F by never trusting leftmost XFF).
+
+## 5. Going Public Checklist (After Restricted Testing Passes)
+- [ ] Re-deploy Render with the Phase 7F hardened commit after Cloud Docker Validation passes (owner approval required).
 - [ ] `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` removed.
-- [ ] `Pillow` checked against PyPI (`pip-audit`) — upgrade to `13.1.0+` immediately once published!
+- [ ] `Pillow` checked against PyPI (`pip-audit`) — upgrade to `13.1.0+` immediately once published (`CVE-2026-137940` currently has `fix_versions: []`).
 - [ ] Exact deployed branch/commit publicly visible on GitHub matching `DOCMORPH_SOURCE_URL` (**AGPL-3.0 Section 13**).
 - [ ] Delete `DOCMORPH_ACCESS_GATE_TOKEN` in Render Dashboard to open public access.
 - [ ] Optionally merge `feature/cloud-deployment` into `main` (do **not** alter `v1.0.0` tag!) and update `DOCMORPH_SOURCE_URL` to `https://github.com/krish0145/DocMorph`.

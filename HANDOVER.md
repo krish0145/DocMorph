@@ -1,13 +1,13 @@
 # HANDOVER.md — DocMorph Agent Resume Guide
 
-_Last updated: 2026-12-29_
+_Last updated: 2026-12-30_
 
 ## Current State
-- **Phase:** **Phase 7D.1 Complete** on branch `feature/cloud-deployment` (fixed Render internal `GET /api/v1/health` HTTP `400` via exact-path `_HealthExemptTrustedHostMiddleware` while keeping strict host validation on all other routes; **`79/79` pytest green**; awaiting owner approval to redeploy on Render after Cloud Docker Validation passes).
+- **Phase:** **Phase 7F Complete** on branch `feature/cloud-deployment` (Phase 7E live Render Free verification passed on `https://docmorph-992a.onrender.com`; Phase 7F hardened proxy IP fallback to never trust leftmost XFF, minimized cloud `/api/v1/health` to `status`/`app`/`version`, added mode-`I` embedded DOCX skip in `image_extractor.py`, audited all 9 `Image.open` sites; **`80/80` pytest green**, `ruff` clean, frontend build `7.41s`, `npm audit` 0, `pip-audit` 1 unpatched upstream `CVE-2026-137940`; awaiting owner approval before removing diag env vars, redeploying Render, or disabling the access gate).
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
 - **Active Branch:** `feature/cloud-deployment` (pushed for CI validation only; not merged into `main`)
 - **Dev servers:** Backend `http://127.0.0.1:8000` (Swagger `/docs`), Frontend `http://127.0.0.1:5173`
-- **Last verified commit:** Phase 7D.1 commit on `feature/cloud-deployment` (see `git log -1`)
+- **Last verified commit:** Phase 7F commit on `feature/cloud-deployment` (see `git log -1`)
 - **Key docs:** `RENDER_DEPLOYMENT_GUIDE.md`, `CLOUD_VALIDATION_REPORT.md`, `CLOUD_DEPLOYMENT_PLAN.md`, `CLOUD_SECURITY_REPORT.md`, `README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PERFORMANCE_REPORT.md`, `SECURITY_REPORT.md`, `THIRD_PARTY_LICENSES.md`.
 - **Smart Replace workspace:** Single upload for **PDF, DOCX, and DOC** combining **Text Replace**, **Smart Dates** (`DD/MM/YYYY` auto-formatting + leap-year validation + calendar picker), and **Page Numbers** (PDF margin-band / native Word `PAGE`/`NUMPAGES` XML fields).
 - **Unicode TXT/MD → PDF:** Non-Latin text (Hindi, Gujarati, etc.) routes through isolated LibreOffice/HarfBuzz rendering for properly shaped, searchable Unicode PDFs when LibreOffice is installed.

@@ -467,6 +467,7 @@ def main() -> int:
         try:
             st, _h, body = s_boot.get_json("/api/v1/health", timeout=5)
             if st == 200 and body.get("status") == "ok":
+                assert set(body.keys()) == {"status", "app", "version"}, f"Unexpected cloud health keys: {sorted(body.keys())}"
                 healthy = True
                 break
         except Exception:
