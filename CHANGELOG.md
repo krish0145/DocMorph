@@ -5,6 +5,19 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7G (`feature/cloud-deployment`)
+
+### Security
+- **Disable Uvicorn proxy header rewriting (`Dockerfile`, `main.py`):** Replaced `--proxy-headers --forwarded-allow-ips=*` with explicit `--no-proxy-headers` so `scope["client"]` always preserves the real socket peer address instead of being overwritten by client-controlled leftmost `X-Forwarded-For`. Added pure-ASGI `_ForwardedProtoMiddleware` (enabled only when `trust_proxy_headers=True`) to propagate rightmost `x-forwarded-proto` (`http`/`https`) into `scope["scheme"]` without touching `scope["client"]`.
+- **Live Uvicorn & smoke-test verification (`test_phase7b_cloud_security.py`, `scripts/cloud_smoke_test.py`):** Added live `uvicorn --no-proxy-headers` integration test verifying `selected_source == "socket"`, `forwarded_proto == "https"`, and `429` enforcement under rotating spoofed `X-Forwarded-For` without edge headers; fixed `HttpSession` to omit `True-Client-IP` when `client_ip=""` and added a no-edge spoofed-XFF check to `scripts/cloud_smoke_test.py`.
+
+### Fixed
+- **Cloud-mode homepage copy (`HomePage.tsx`):** Updated catalog subtitle so cloud deployments display temporary hosted processing (`{ttlMinutes}-minute auto-delete`) instead of `"live locally ... zero cloud uploads"`.
+- **Config comment & CI queue hygiene (`config.py`, `cloud-validation.yml`):** Removed outdated `leftmost XFF` comment and added `concurrency` (`cancel-in-progress: true`) to `cloud-validation.yml`.
+
+### Verified
+- `82/82` backend `pytest` passed (`100.16s`), `ruff` clean, `pip check` clean, YAML/syntax checks passed, frontend `tsc` + `vite build` passed (`6.00s`), `npm audit` `0` vulnerabilities, `pip-audit` `1` unpatched upstream (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`). Prior Cloud Docker Validation Runs #6 (`42fefef`) and #7 (`f2785cc`) both completed `success`.
+
 ## [Unreleased] - Phase 7F (`feature/cloud-deployment`)
 
 ### Security

@@ -115,8 +115,10 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 - [x] Proxy check verified `selected_source: true-client-ip`, `forwarded_proto: https`, Cloudflare error `1000` on spoofed `CF-Connecting-IP`, and `xff_hop_count` `3 → 4` on spoofed `X-Forwarded-For` (mitigated in Phase 7F by never trusting leftmost XFF).
 
 ## 5. Going Public Checklist (After Restricted Testing Passes)
-- [ ] Re-deploy Render with the Phase 7F hardened commit after Cloud Docker Validation passes (owner approval required).
-- [ ] `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` removed.
+- [x] `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` removed (confirmed after Phase 7F).
+- [x] Cloud Docker Validation passed on `42fefef` (Run #6) and `f2785cc` (Run #7).
+- [ ] Confirm Cloud Docker Validation passes on the **Phase 7G** commit (`--no-proxy-headers` + `_ForwardedProtoMiddleware`).
+- [ ] Re-deploy Render with the Phase 7G commit (owner approval required) and verify `GET /api/v1/health` still returns only `{"status":"ok","app":"DocMorph","version":"1.0.0"}` and cloud homepage copy shows temporary hosted processing.
 - [ ] `Pillow` checked against PyPI (`pip-audit`) — upgrade to `13.1.0+` immediately once published (`CVE-2026-137940` currently has `fix_versions: []`).
 - [ ] Exact deployed branch/commit publicly visible on GitHub matching `DOCMORPH_SOURCE_URL` (**AGPL-3.0 Section 13**).
 - [ ] Delete `DOCMORPH_ACCESS_GATE_TOKEN` in Render Dashboard to open public access.

@@ -673,3 +673,162 @@ def test_proxy_spoofing_protection_and_shared_heavy_semaphore(tmp_path: Path) ->
         assert peak == 1
     finally:
         jm.shutdown()
+
+
+def test_forwarded_proto_middleware_preserves_client_ip(tmp_path: Path) -> None:
+    """_ForwardedProtoMiddleware updates scheme safely without mutating scope['client']."""
+    cloud_app = create_app(_cloud_settings(tmp_path / "cloud"))
+
+    @cloud_app.get("/api/v1/_test_scheme")
+    async def _scheme_cloud(req: Request):
+        return {
+            "scheme": req.url.scheme,
+            "client": req.client.host if req.client else None,
+        }
+
+    with TestClient(cloud_app, client=("10.20.30.40", 54321)) as client:
+        r1 = client.get("/api/v1/_test_scheme", headers={"X-Forwarded-Proto": "https"})
+        assert r1.status_code == 200
+        assert r1.json() == {"scheme": "https", "client": "10.20.30.40"}
+
+        # Multi-hop X-Forwarded-Proto takes rightmost trusted edge hop
+        r2 = client.get(
+            "/api/v1/_test_scheme",
+            headers={"X-Forwarded-Proto": "http, https"},
+        )
+        assert r2.json() == {"scheme": "https", "client": "10.20.30.40"}
+
+        # Malformed/unexpected scheme values are ignored completely
+        r3 = client.get(
+            "/api/v1/_test_scheme",
+            headers={"X-Forwarded-Proto": "javascript"},
+        )
+        assert r3.json() == {"scheme": "http", "client": "10.20.30.40"}
+
+    # Local mode (trust_proxy_headers=False) ignores X-Forwarded-Proto completely
+    local_app = create_app(
+        Settings(env="test", deployment_mode="local", temp_dir=str(tmp_path / "local"))
+    )
+
+    @local_app.get("/api/v1/_test_scheme")
+    async def _scheme_local(req: Request):
+        return {"scheme": req.url.scheme}
+
+    with TestClient(local_app) as client:
+        rl = client.get("/api/v1/_test_scheme", headers={"X-Forwarded-Proto": "https"})
+        assert rl.status_code == 200
+        assert rl.json() == {"scheme": "http"}
+
+
+def test_live_uvicorn_no_proxy_headers_blocks_xff_spoofing(tmp_path: Path) -> None:
+    """Real Uvicorn process with --no-proxy-headers preserves socket peer under spoofed XFF."""
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+
+    import httpx
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "DOCMORPH_ENV": "production",
+            "DOCMORPH_DEPLOYMENT_MODE": "cloud",
+            "DOCMORPH_TEMP_DIR": str(tmp_path / "rt"),
+            "DOCMORPH_ALLOWED_HOSTS": "127.0.0.1,localhost",
+            "DOCMORPH_CORS_ORIGINS": f"http://127.0.0.1:{port}",
+            "DOCMORPH_TRUST_PROXY_HEADERS": "true",
+            "DOCMORPH_TRUSTED_PROXY_HOPS": "0",
+            "DOCMORPH_RATE_LIMIT_ENABLED": "true",
+            "DOCMORPH_RATE_LIMIT_UPLOADS_PER_MINUTE": "2",
+            "DOCMORPH_ENABLE_PROXY_DIAGNOSTICS": "true",
+            "DOCMORPH_DIAG_TOKEN": "phase7g-test-diag-token",
+            "DOCMORPH_COOKIE_SECURE": "false",
+        }
+    )
+
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--workers",
+            "1",
+            "--no-proxy-headers",
+        ],
+        cwd=str(Path(__file__).resolve().parents[1]),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with httpx.Client(timeout=5.0, trust_env=False) as client:
+            ready = False
+            last_err = ""
+            deadline = time.time() + 15.0
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Uvicorn exited early: {proc.stderr.read()}")
+                try:
+                    resp_h = client.get(f"{base}/api/v1/health")
+                    if resp_h.status_code == 200:
+                        ready = True
+                        break
+                    last_err = f"status={resp_h.status_code} body={resp_h.text[:120]}"
+                except httpx.HTTPError as exc:
+                    last_err = repr(exc)
+                    time.sleep(0.15)
+            assert ready, f"Live Uvicorn server failed to become healthy ({last_err})"
+
+            # Without True-Client-IP/CF-Connecting-IP, spoofed XFF MUST NOT alter selected_source
+            diag = client.get(
+                f"{base}/api/v1/diagnostics/proxy",
+                headers={
+                    "X-DocMorph-Diag-Token": "phase7g-test-diag-token",
+                    "X-Forwarded-For": "203.0.113.10, 198.51.100.2",
+                    "X-Forwarded-Proto": "https",
+                },
+            )
+            assert diag.status_code == 200
+            dj = diag.json()
+            assert dj["selected_source"] == "socket"
+            assert dj["forwarded_proto"] == "https"
+            assert dj["xff_hop_count"] == 2
+
+            # Rotating spoofed XFF WITHOUT edge headers MUST hit 429 on request #3
+            statuses = []
+            for idx in range(3):
+                resp = client.post(
+                    f"{base}/api/v1/uploads/init",
+                    json={"filename": "a.txt", "size_bytes": 10, "total_chunks": 1},
+                    headers={"X-Forwarded-For": f"203.0.113.{idx + 1}"},
+                )
+                statuses.append(resp.status_code)
+            assert statuses == [200, 200, 429], statuses
+
+            # Distinct trusted edge header (True-Client-IP) uses its own rate-limit bucket
+            edge_resp = client.post(
+                f"{base}/api/v1/uploads/init",
+                json={"filename": "b.txt", "size_bytes": 10, "total_chunks": 1},
+                headers={"True-Client-IP": "198.51.100.77"},
+            )
+            assert edge_resp.status_code == 200
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)

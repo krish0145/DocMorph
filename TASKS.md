@@ -196,4 +196,12 @@
 - [x] Audit all 9 `Image.open` sites; add defense-in-depth mode-`I` skip to `image_extractor.py`; re-verify `pip-audit` (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`) and `npm audit` (`0` vulnerabilities)
 - [x] Add regression tests (`80/80` pytest passed, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` `7.41s`)
 - [x] Update `CLOUD_SECURITY_REPORT.md`, `RENDER_DEPLOYMENT_GUIDE.md`, `PROJECT_STATUS.md`, `TASKS.md`, `HANDOVER.md`, and `CHANGELOG.md`
-- [ ] **Owner approval:** Confirm GitHub Actions Cloud Docker Validation passes, remove `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` & `DOCMORPH_DIAG_TOKEN`, redeploy Render, and remove `DOCMORPH_ACCESS_GATE_TOKEN` only when ready for public launch
+- [x] Cloud Docker Validation Run #6 (`42fefef`) & Run #7 (`f2785cc`) both completed `success`; temporary diagnostic env vars removed by owner
+
+### 7G — Final Proxy Security Fix
+- [x] Explicitly disable Uvicorn `ProxyHeadersMiddleware` via `--no-proxy-headers` in `Dockerfile` (removing `--proxy-headers --forwarded-allow-ips=*`)
+- [x] Add pure-ASGI `_ForwardedProtoMiddleware` (`main.py`) updating `scope["scheme"]` only (`http`/`https`) without mutating `scope["client"]`
+- [x] Add live `uvicorn --no-proxy-headers` integration test & `_ForwardedProtoMiddleware` unit test (`test_phase7b_cloud_security.py`) + no-edge XFF smoke test (`scripts/cloud_smoke_test.py`)
+- [x] Fix cloud-mode homepage `"zero cloud uploads"` copy (`HomePage.tsx`), stale `config.py` comment, and add `concurrency` (`cancel-in-progress: true`) to `cloud-validation.yml`
+- [x] Verify full backend **`pytest` (`82/82` passed in `100.16s`)**, `ruff` clean, `pip check` clean, YAML/syntax checks, frontend `tsc` + `vite build` (`6.00s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream `CVE-2026-137940`)
+- [ ] **Owner approval:** Confirm GitHub Actions Cloud Docker Validation passes on Phase 7G commit, redeploy Render, verify health & cloud copy, then remove `DOCMORPH_ACCESS_GATE_TOKEN` to launch publicly

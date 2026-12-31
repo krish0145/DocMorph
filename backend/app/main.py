@@ -52,6 +52,34 @@ _CLOUD_CSP = (
 )
 
 
+class _ForwardedProtoMiddleware:
+    """Safely propagate X-Forwarded-Proto scheme behind trusted ingress WITHOUT touching client IP.
+
+    Replaces Uvicorn's ProxyHeadersMiddleware (--no-proxy-headers) so client-controlled
+    leftmost X-Forwarded-For values can NEVER overwrite scope["client"].
+    Only active when `settings.trust_proxy_headers` is True (cloud deployments behind a
+    non-directly-exposed ingress proxy such as Render).
+    """
+
+    def __init__(self, app) -> None:
+        self.inner_app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http":
+            headers = scope.get("headers") or ()
+            proto_raw: bytes | None = None
+            for name, value in headers:
+                if name == b"x-forwarded-proto":
+                    proto_raw = value
+            if proto_raw is not None:
+                # Take the rightmost hop appended by the trusted edge proxy.
+                proto = proto_raw.decode("latin1").split(",")[-1].strip().lower()
+                if proto in {"http", "https"}:
+                    scope = dict(scope)
+                    scope["scheme"] = proto
+        await self.inner_app(scope, receive, send)
+
+
 class _HealthExemptTrustedHostMiddleware:
     """Enforce Starlette TrustedHostMiddleware on every route except exact GET/HEAD health probes.
 
@@ -277,6 +305,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         allowed_hosts=settings.allowed_host_list,
         health_path=f"{settings.api_prefix}/health",
     )
+    if settings.trust_proxy_headers:
+        app.add_middleware(_ForwardedProtoMiddleware)
 
     @app.middleware("http")
     async def security_headers_middleware(request: Request, call_next):

@@ -85,6 +85,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # are reaped promptly and SIGTERM forwards cleanly to Uvicorn.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 
-# Single Uvicorn worker (mandatory for 512 MB RAM tier) honoring provider $PORT
-# and trusting forwarded TLS headers from Render's ingress proxy.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1 --proxy-headers --forwarded-allow-ips=* --timeout-keep-alive 30"]
+# Single Uvicorn worker (mandatory for 512 MB RAM tier) honoring provider $PORT.
+# Explicitly disable Uvicorn ProxyHeadersMiddleware (--no-proxy-headers) so
+# scope["client"] is NEVER overwritten with client-controlled leftmost X-Forwarded-For.
+# HTTPS scheme detection is handled safely by DocMorph's _ForwardedProtoMiddleware.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1 --no-proxy-headers --timeout-keep-alive 30"]

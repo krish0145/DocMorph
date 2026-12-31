@@ -80,5 +80,29 @@ Phase 7B implemented Docker packaging, `local` vs `cloud` configuration profiles
 
 ### Remaining Pre-Launch Operational Actions
 - Keep `DOCMORPH_ACCESS_GATE_TOKEN` active until owner approves public launch.
-- Remove `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` from Render before opening public access.
+- Remove `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` from Render before opening public access (confirmed removed by owner after Phase 7F).
 - Monitor PyPI for Pillow `13.1.0+` and upgrade immediately when released.
+
+## 6. Phase 7G Final Proxy Security Fix (2026-12-31)
+
+### Root Cause Resolved
+- In installed Uvicorn (`uvicorn/middleware/proxy_headers.py`), running with `--proxy-headers --forwarded-allow-ips=*` causes `ProxyHeadersMiddleware` (`always_trust=True`) to rewrite `scope["client"]` to `x_forwarded_for_hosts[0]` (the client-controlled leftmost `X-Forwarded-For` value) before FastAPI runs — undermining the socket-peer fallback when `True-Client-IP`/`CF-Connecting-IP` are absent or malformed, or when `trusted_proxy_hops >= 1` receives too few hops.
+
+### Changes Implemented
+| Area | Change |
+| :--- | :--- |
+| **Explicitly disable Uvicorn proxy middleware** | Replaced `--proxy-headers --forwarded-allow-ips=*` with **`--no-proxy-headers`** in `Dockerfile` so `scope["client"]` always preserves the real socket peer address. |
+| **Safe HTTPS scheme detection** | Added pure-ASGI `_ForwardedProtoMiddleware` (`backend/app/main.py`, active only when `settings.trust_proxy_headers=True`) reading strictly the rightmost `x-forwarded-proto` hop in `{"http", "https"}` and updating `scope["scheme"]` **without ever modifying `scope["client"]`**. Relies on the verified Render ingress trust boundary (container port `10000` not directly internet-accessible). Local mode (`trust_proxy_headers=False`) ignores `X-Forwarded-Proto`. |
+| **Live Uvicorn integration tests** | Added `test_forwarded_proto_middleware_preserves_client_ip` and `test_live_uvicorn_no_proxy_headers_blocks_xff_spoofing` (`backend/tests/test_phase7b_cloud_security.py`), spawning an actual `uvicorn --no-proxy-headers` process and verifying: `selected_source == "socket"` + `forwarded_proto == "https"` without edge headers, rotating spoofed `X-Forwarded-For` still triggers `429`, and distinct `True-Client-IP` gets its own bucket. Extended `scripts/cloud_smoke_test.py` with a no-edge spoofed-XFF `429` check. |
+| **Cloud homepage copy & config comment** | Updated `frontend/src/pages/Home/HomePage.tsx` so cloud mode no longer reads `"live locally ... zero cloud uploads"`; corrected stale `leftmost XFF` comment in `backend/app/config.py`. |
+| **GitHub Actions queue hygiene** | Confirmed previous queuing of Cloud Docker Validation Runs #6 (`42fefef`) and #7 (`f2785cc`) was transient GitHub-hosted runner capacity — **both subsequently completed `success`**. Added `concurrency` (`cancel-in-progress: true`) in `.github/workflows/cloud-validation.yml` so superseded pushes cancel stale queued runs automatically without purchasing runner minutes. |
+
+### Phase 7G Verification Results
+- **Backend `pytest -q`:** **`82 passed in 100.16s`** (0 warnings, 0 skipped; ran outside sandbox so Tesseract could read user-local `%LOCALAPPDATA%\DocMorph\tessdata`).
+- **Backend `ruff check app tests`:** **`All checks passed!`**
+- **Backend `pip check`:** **`No broken requirements found.`**
+- **Smoke-test syntax & workflow YAML:** `py_compile scripts/cloud_smoke_test.py` exit `0`; `YAML_OK`.
+- **Frontend `npm run typecheck && npm run build`:** **Passed (`6.00s`)**.
+- **`npm audit`:** **`found 0 vulnerabilities`**.
+- **`pip-audit --format json`:** **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `fix_versions: []`); `0` advisories across all other 68 Python packages. Defense-in-depth TIFF/mode-`I` guards remain active; **not** complete mitigation until Pillow `13.1.0+` ships.
+- **Prior constrained Docker validations:** Run #6 (`42fefef`) and Run #7 (`f2785cc`) both **passed (`success`)**. Run #8 triggers on push of Phase 7G to `feature/cloud-deployment`.

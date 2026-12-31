@@ -116,7 +116,9 @@ class HttpSession:
         timeout: float = 120.0,
     ) -> tuple[int, dict[str, str], bytes]:
         url = f"{self.base_url}{path}"
-        hdrs: dict[str, str] = {"True-Client-IP": self.client_ip}
+        hdrs: dict[str, str] = {}
+        if self.client_ip:
+            hdrs["True-Client-IP"] = self.client_ip
         if self.cookie_header:
             hdrs["Cookie"] = self.cookie_header
         if json_body is not None:
@@ -656,7 +658,32 @@ def main() -> int:
                     assert ra.isdigit() and 1 <= int(ra) <= 60, f"Invalid Retry-After: {ra!r}"
                     break
             assert 429 in hits, f"Expected 429 rate limit, got {hits}"
-            return f"429 triggered at req {len(hits)}, Retry-After={ra}s (spoofed XFF blocked)"
+            # Also verify with NO True-Client-IP/CF-Connecting-IP that rotating spoofed XFF
+            # cannot bypass rate limiting under Uvicorn --no-proxy-headers.
+            s_no_edge = HttpSession(args.base_url, client_ip="")
+            no_edge_hits = []
+            for i in range(12):
+                st2, _hdrs2, _b2 = s_no_edge.post_json(
+                    "/api/v1/smart-replace/page-numbers",
+                    {
+                        "document_id": "nonexistent",
+                        "mode": "add",
+                        "fmt": "numeric",
+                        "start_number": 1,
+                        "position": "footer",
+                        "alignment": "center",
+                        "font_name": "helv",
+                        "font_size": 10,
+                        "color_hex": "#000000",
+                        "skip_first_page": False,
+                    },
+                    headers={"X-Forwarded-For": f"192.0.2.{i + 1}"},
+                )
+                no_edge_hits.append(st2)
+                if st2 == 429:
+                    break
+            assert 429 in no_edge_hits, f"Spoofed XFF without edge headers bypassed 429: {no_edge_hits}"
+            return f"429 triggered at req {len(hits)} (edge) & {len(no_edge_hits)} (no-edge XFF blocked), Retry-After={ra}s"
 
         record("Security: Cookie flags, isolation, host & chunk cap", chk_secure_cookie_and_isolation)
         record("Security: Per-IP rate limiting (429)", chk_rate_limit)

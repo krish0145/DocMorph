@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloud-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   docker-constrained-validation:
     runs-on: ubuntu-latest

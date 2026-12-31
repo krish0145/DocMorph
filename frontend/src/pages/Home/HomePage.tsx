@@ -178,8 +178,9 @@ export default function HomePage() {
               12 Focused Document Tools
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-dm-muted sm:text-base">
-              All 12 document tools are live locally with real backend processing, universal
-              PDF/DOCX/DOC support, and zero cloud uploads.
+              {isCloud
+                ? `All 12 document tools are live with real backend processing, universal PDF/DOCX/DOC support, and temporary hosted processing (${ttlMinutes}-minute auto-delete).`
+                : 'All 12 document tools are live locally with real backend processing, universal PDF/DOCX/DOC support, and zero cloud uploads.'}
             </p>
           </div>
 

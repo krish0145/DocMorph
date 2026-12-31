@@ -68,7 +68,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     allowed_hosts: str = "127.0.0.1,localhost,testserver"
     trust_proxy_headers: bool = False
-    # 0 = Render/CF (True-Client-IP/CF-Connecting-IP/leftmost XFF); >=1 = right-to-left hop
+    # 0 = Render/CF (True-Client-IP/CF-Connecting-IP only; never leftmost XFF);
+    # >=1 = right-to-left hop in X-Forwarded-For
     trusted_proxy_hops: int = 0
 
     # Target processing & upload limits (explicit binary byte definitions; local defaults preserved)
