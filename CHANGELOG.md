@@ -5,6 +5,16 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7H (`feature/cloud-deployment`, local commit)
+
+### Security
+- **Unified Pillow `CVE-2026-137940` defense-in-depth (`security.py`, `file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `image_extractor.py`, `watermark_service.py`):** Added shared `ensure_safe_pil_image(im)` helper rejecting signed 32-bit mode-`I` images and TIFF tag `BitsPerSample >= 32` + `SampleFormat == 2` across **every** untrusted `Image.open` decode path (preserving safe embedded images in PDF/DOCX and normal 8-bit TIFF workflows).
+- **Honest cloud capability disclosure (`system.py`):** Added cloud-mode `capabilities` note stating signed 32-bit mode-`I` TIFFs and `>64`-frame TIFFs are blocked pending upstream Pillow `13.1.0+`.
+
+### Verified
+- Confirmed via PyPI JSON, GitHub Advisory API (`GHSA-rr9w-vmjp-9cg9`), `python-pillow/Pillow` tags, and `pip-audit` that `pillow 13.0.0` remains latest with no patched release (`fix_versions: []`). Scanned `backend/app` and all installed third-party packages: **0 `ImageMath` / `_imagingmath` / `lambda_eval` references**.
+- Added `backend/tests/test_phase7h_pillow_security.py` (8 regression tests), verified **`90/90` backend `pytest` passed (`82.74s`)**, `ruff` clean, `pip check` clean, frontend build `9.03s`, `npm audit` `0` vulnerabilities, and Cloud Docker Validation **Run #8 (`60a4051`) `success`**.
+
 ## [Unreleased] - Phase 7G (`feature/cloud-deployment`)
 
 ### Security

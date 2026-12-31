@@ -105,4 +105,48 @@ Phase 7B implemented Docker packaging, `local` vs `cloud` configuration profiles
 - **Frontend `npm run typecheck && npm run build`:** **Passed (`6.00s`)**.
 - **`npm audit`:** **`found 0 vulnerabilities`**.
 - **`pip-audit --format json`:** **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `fix_versions: []`); `0` advisories across all other 68 Python packages. Defense-in-depth TIFF/mode-`I` guards remain active; **not** complete mitigation until Pillow `13.1.0+` ships.
-- **Prior constrained Docker validations:** Run #6 (`42fefef`) and Run #7 (`f2785cc`) both **passed (`success`)**. Run #8 triggers on push of Phase 7G to `feature/cloud-deployment`.
+- **Prior constrained Docker validations:** Run #6 (`42fefef`), Run #7 (`f2785cc`), and Run #8 (`60a4051`) all **passed (`success`)**.
+
+## 7. Phase 7H Final Pillow Security Remediation (`CVE-2026-137940`) — 2026-12-31
+
+### Authoritative Upstream Status
+- **PyPI (`https://pypi.org/pypi/pillow/json`):** latest release is **`13.0.0`** (`13.1.0` not yet released).
+- **`python-pillow/Pillow` Git tags:** latest tag is **`13.0.0`**.
+- **GitHub Security Advisory (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`):** severity **`medium`** (~CVSS 5.7), `updated_at: 2026-12-22T00:26:07Z`, `vulnerable_version_range: <= 13.0.0`, **`first_patched_version: null`**.
+- **`pip-audit --format json`:** `pillow 13.0.0`, `fix_versions: []`; `0` advisories across all other 68 Python packages.
+- **`npm audit`:** `found 0 vulnerabilities`.
+
+### Exploitability Assessment
+- `CVE-2026-137940` affects only `PIL.ImageMath` integer divide/modulo (`DIV_I`/`MOD_I` in `src/_imagingmath.c`) on `INT32_MIN / -1` or `INT32_MIN % -1` from signed 32-bit mode-`I` images (`SampleFormat=2`, `BitsPerSample=32`).
+- **Full codebase & dependency scan:** `ImageMath`, `_imagingmath`, and `lambda_eval` appear **0 times** across `backend/app` and **0 times** across all third-party packages in `backend/.venv/Lib/site-packages` (excluding `PIL/`, `pip`, `pytest`).
+- Therefore, **`CVE-2026-137940` is currently NOT reachable in DocMorph** — though **defense-in-depth is NOT complete mitigation** until Pillow `13.1.0+` is published and installed.
+
+### Defense-in-Depth Hardening Implemented
+- Added shared **`ensure_safe_pil_image(im)`** helper in `backend/app/core/security.py` checking both `_BLOCKED_TIFF_MODES` (`I`, `I;32`, `I;32S`, `I;32L`, `I;32B`, `I;32N`, `I;32BS`, `I;32NS`) and TIFF tags `258`/`339` (`BitsPerSample >= 32` with `SampleFormat == 2`).
+- Wired `ensure_safe_pil_image(im)` into **every** untrusted `Image.open` decode path in `backend/app`:
+  - `core/security.py` (`validate_tiff_safety` — all frames up to 64; rejects `>64` frames)
+  - `services/file_converter.py` (`_images_to_pdf` and image-to-image conversion)
+  - `services/ocr_service.py` (image OCR)
+  - `services/pdf_compressor.py` (`_recompress_image_bytes` and standalone image compression)
+  - `services/image_extractor.py` (embedded `word/media/*` rasters — safely skips unsafe mode-`I` rasters while keeping safe images)
+  - `services/watermark_service.py` (watermark image)
+  - (`services/text_extractor.py:144` decodes only internal PyMuPDF-rendered PNG bytes.)
+- Kept standard 8-bit `.tif`/`.tiff` support consistent across backend validation, `format_manager.py`, frontend badges, and `capabilities` — adding an honest cloud-mode disclosure note to `GET /api/v1/capabilities`.
+- Added 8 regression tests in `backend/tests/test_phase7h_pillow_security.py` (crafted `INT32_MIN` mode-`I` TIFF, mixed RGB + trailing mode-`I` multi-frame TIFF, 65-frame TIFF, spoofed `.png` with TIFF magic bytes, `ensure_safe_pil_image` + compressor skip, DOCX embedded mode-`I` skip, safe 8-bit RGB TIFF preserved, zero `ImageMath` static check).
+- **Verification:** `pytest -q`: **`90 passed in 82.74s`** (0 warnings, 0 skipped); `ruff check app tests`: `All checks passed!`; `pip check`: `No broken requirements found.`; frontend `typecheck` + `build`: passed (`9.03s`); `npm audit`: `0` vulnerabilities; `pip-audit`: `1` unpatched upstream advisory (`CVE-2026-137940`).
+
+### Remaining Limitations
+- No upstream patched Pillow version (`13.1.0+`) is published yet on PyPI.
+- Re-run `pip-audit` and upgrade Pillow immediately once `13.1.0+` ships.
+- Optional maximum-conservatism alternative (not applied to avoid breaking legitimate TIFF scans): temporarily disable `.tif`/`.tiff` uploads in cloud mode.
+
+### Public Deployment Recommendation: **CONDITIONAL GO** (Pending Owner Approval & Commit Push)
+- **Evidence supporting GO (for low-sensitivity public beta/demo):**
+  - Cloud Docker Validation **Run #8 (`60a4051`)** passed (`512 MiB` RAM, no extra swap, `0.1 CPU`).
+  - All 12 tools passed manual online testing; session isolation, `Secure; HttpOnly; SameSite=Lax` cookies, minimized cloud `/api/v1/health`, disabled `/docs`/`/redoc`/`/openapi.json`, disabled diagnostics endpoint, `--no-proxy-headers`, `_ForwardedProtoMiddleware`, and cloud privacy/AGPL disclosures are all verified.
+  - `CVE-2026-137940` is **medium** severity (DoS `SIGFPE`), requires `PIL.ImageMath` (zero usage in DocMorph or installed packages), AND is blocked defense-in-depth at every untrusted `Image.open` path plus upload validation.
+  - `npm audit` reports **`0` vulnerabilities**; all 68 other Python packages report **`0` advisories**.
+- **Conditions before removing `DOCMORPH_ACCESS_GATE_TOKEN`:**
+  1. Push the local Phase 7H commit (once approved) and confirm Cloud Docker Validation passes.
+  2. Redeploy Render on the Phase 7H commit and confirm `GET /api/v1/health` + cloud homepage copy.
+  3. Keep the public cloud warning prominent ("avoid uploading highly sensitive documents") and upgrade Pillow immediately when `13.1.0+` publishes on PyPI.

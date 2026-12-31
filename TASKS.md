@@ -204,4 +204,11 @@
 - [x] Add live `uvicorn --no-proxy-headers` integration test & `_ForwardedProtoMiddleware` unit test (`test_phase7b_cloud_security.py`) + no-edge XFF smoke test (`scripts/cloud_smoke_test.py`)
 - [x] Fix cloud-mode homepage `"zero cloud uploads"` copy (`HomePage.tsx`), stale `config.py` comment, and add `concurrency` (`cancel-in-progress: true`) to `cloud-validation.yml`
 - [x] Verify full backend **`pytest` (`82/82` passed in `100.16s`)**, `ruff` clean, `pip check` clean, YAML/syntax checks, frontend `tsc` + `vite build` (`6.00s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream `CVE-2026-137940`)
-- [ ] **Owner approval:** Confirm GitHub Actions Cloud Docker Validation passes on Phase 7G commit, redeploy Render, verify health & cloud copy, then remove `DOCMORPH_ACCESS_GATE_TOKEN` to launch publicly
+- [x] Cloud Docker Validation Run #8 (`60a4051`) completed **`success`**
+
+### 7H — Final Pillow Security Remediation (`CVE-2026-137940`)
+- [x] Verify official PyPI, `GHSA-rr9w-vmjp-9cg9`, and `python-pillow/Pillow` Git tags (`13.0.0` remains latest; `fixed=null`)
+- [x] Scan `backend/app` and all installed third-party packages for `ImageMath`/`_imagingmath`/`lambda_eval` (**0 matches**)
+- [x] Add shared `ensure_safe_pil_image(im)` (`security.py`) across all untrusted `Image.open` paths (`file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `image_extractor.py`, `watermark_service.py`) + cloud `capabilities` note (`system.py`)
+- [x] Add 8 regression tests (`test_phase7h_pillow_security.py`); run full `pytest`, `ruff`, `pip check`, `pip-audit`, `npm audit`, and frontend build (`9.03s`)
+- [ ] **Owner approval:** Push Phase 7H commit, verify CI, redeploy Render, then remove `DOCMORPH_ACCESS_GATE_TOKEN` for public launch (keep tracking PyPI for Pillow `13.1.0+`)

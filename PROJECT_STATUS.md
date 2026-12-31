@@ -1,10 +1,10 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-31 (Phase 7G final proxy security fix on `feature/cloud-deployment`; `v1.0.0` release untouched)_
+_Last updated: 2026-12-31 (Phase 7H final Pillow security remediation on `feature/cloud-deployment`; local commit only; `v1.0.0` release untouched)_
 
 ## Current Phase
 - **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
-- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7G Complete** (explicitly disabled Uvicorn proxy middleware with `--no-proxy-headers`, added `_ForwardedProtoMiddleware` preserving real socket peer in `scope["client"]`, added live Uvicorn `--no-proxy-headers` integration test, fixed cloud-mode homepage `"zero cloud uploads"` copy, corrected stale `config.py` comment, added `concurrency` cancellation to `cloud-validation.yml`; prior Runs #6 & #7 both **passed**; **`82/82` pytest green**, `ruff` clean, frontend build `6.00s`, `npm audit` 0, `pip-audit` 1 unpatched upstream `CVE-2026-137940`). Pushed to `feature/cloud-deployment` for Cloud Docker Validation; access gate remains active pending owner approval to redeploy & open publicly. See [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7H Complete (local, awaiting approval to push)** (verified PyPI/`GHSA-rr9w-vmjp-9cg9`/Git tags confirm `pillow 13.0.0` remains latest with no `13.1.0` fix yet; verified **0 `ImageMath` references** across `backend/app` and all installed third-party packages; unified shared `ensure_safe_pil_image(im)` guard across all 6 untrusted `Image.open` modules, added honest cloud-mode `capabilities` disclosure note, added 8 regression tests in `test_phase7h_pillow_security.py`; **Run #8 (`60a4051`) passed**; `ruff` clean, `pip check` clean, frontend build `9.03s`, `npm audit` 0, `pip-audit` 1 unpatched upstream `CVE-2026-137940`). See [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md) and [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
 - **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

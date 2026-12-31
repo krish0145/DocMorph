@@ -114,6 +114,10 @@ async def get_capabilities(request: Request) -> CapabilitiesResponse:
             f"automatically after TTL ({settings.output_ttl_seconds // 60} min). "
             "Avoid uploading highly sensitive documents."
         )
+        notes.append(
+            "Signed 32-bit mode-I TIFF images and TIFFs exceeding 64 frames are blocked "
+            "as defense-in-depth (CVE-2026-137940 pending upstream Pillow 13.1.0+)."
+        )
     else:
         notes.append(
             "Local execution processes documents on this computer; "

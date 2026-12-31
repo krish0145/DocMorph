@@ -15,7 +15,7 @@ from app.config import Settings
 from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.job_manager import JobRecord, JobStatus
-from app.core.security import sanitize_filename
+from app.core.security import ensure_safe_pil_image, sanitize_filename
 from app.services.file_converter import ensure_document_as_pdf
 from app.utils.page_ranges import parse_page_selection
 
@@ -108,6 +108,7 @@ def _build_overlay_pdf(
         if image_path is None or not image_path.exists():
             raise ValidationError("Upload a PNG or JPG image for image watermarking.")
         with Image.open(image_path) as im:
+            ensure_safe_pil_image(im)
             im_rgba = im.convert("RGBA")
             iw, ih = im_rgba.size
             max_w = pw * (max(5.0, min(95.0, image_scale_pct)) / 100.0)

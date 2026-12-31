@@ -24,7 +24,7 @@ from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
-from app.core.security import sanitize_filename
+from app.core.security import ensure_safe_pil_image, sanitize_filename
 
 CompressionPreset = Literal["low", "balanced", "high", "custom"]
 
@@ -46,8 +46,7 @@ def _recompress_image_bytes(
     try:
         with Image.open(io.BytesIO(raw)) as im:
             # Skip signed 32-bit integer images as defense-in-depth (CVE-2026-137940)
-            if im.mode in {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}:
-                return raw, False
+            ensure_safe_pil_image(im)
             # Preserve transparent PNGs/icons cleanly unless significantly shrunk
             if im.mode in ("RGBA", "LA", "P") and "transparency" in im.info:
                 return raw, False
@@ -212,6 +211,7 @@ def compress_document_task(
         target_name = sanitize_filename(output_filename or f"{stem}_compressed.{save_ext}")
         out_path = job.work_dir / target_name
         with Image.open(document.file_path) as im:
+            ensure_safe_pil_image(im)
             w, h = im.size
             if max(w, h) > max_dim:
                 im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)

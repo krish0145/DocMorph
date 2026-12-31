@@ -24,7 +24,7 @@ from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
-from app.core.security import sanitize_filename
+from app.core.security import ensure_safe_pil_image, sanitize_filename
 from app.utils.page_ranges import parse_page_selection
 
 PageSizePreset = Literal["a4", "letter", "original"]
@@ -195,6 +195,7 @@ def images_to_pdf(
     try:
         for img_path in image_paths:
             with Image.open(img_path) as im:
+                ensure_safe_pil_image(im)
                 im = im.convert("RGB")
                 iw, ih = im.size
                 if iw <= 0 or ih <= 0:
@@ -510,6 +511,7 @@ def convert_files_task(
         final_name = sanitize_filename(output_filename or f"{stem}.{target}")
         out_path = job.work_dir / final_name
         with Image.open(primary.file_path) as im:
+            ensure_safe_pil_image(im)
             save_fmt = "JPEG" if target == "jpg" else target.upper()
             if save_fmt == "JPEG":
                 im = im.convert("RGB")

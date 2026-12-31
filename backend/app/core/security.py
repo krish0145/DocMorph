@@ -161,6 +161,33 @@ def validate_docx_archive_safety(
 _BLOCKED_TIFF_MODES = {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}
 
 
+def ensure_safe_pil_image(im: object) -> None:
+    """Reject signed 32-bit integer images as defense-in-depth (CVE-2026-137940).
+
+    Shared across upload validation and every untrusted Image.open decode site.
+    """
+    if getattr(im, "mode", None) in _BLOCKED_TIFF_MODES:
+        raise ValidationError(
+            "Signed 32-bit integer images are not supported for security reasons.",
+            code="UNSAFE_TIFF_FORMAT",
+            recovery_hint="Convert the image to standard 8-bit RGB, RGBA, or PNG.",
+        )
+    tags = getattr(im, "tag_v2", None)
+    if tags is not None:
+        bps = tags.get(258)  # BitsPerSample
+        sfmt = tags.get(339)  # SampleFormat (2 = signed two's complement integer)
+        bps_vals = bps if isinstance(bps, tuple) else (bps,)
+        sfmt_vals = sfmt if isinstance(sfmt, tuple) else (sfmt,)
+        has_32bit = any(isinstance(v, int) and v >= 32 for v in bps_vals)
+        has_signed_int = any(v == 2 for v in sfmt_vals)
+        if has_32bit and has_signed_int:
+            raise ValidationError(
+                "Signed 32-bit integer TIFF images are not supported for security reasons.",
+                code="UNSAFE_TIFF_FORMAT",
+                recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
+            )
+
+
 def validate_tiff_safety(file_path: Path, *, max_frames: int = 64) -> None:
     """Defense-in-depth guard rejecting signed 32-bit mode-I TIFFs (CVE-2026-137940).
 
@@ -181,27 +208,7 @@ def validate_tiff_safety(file_path: Path, *, max_frames: int = 64) -> None:
             for idx in range(n_frames):
                 if n_frames > 1:
                     im.seek(idx)
-                if im.mode in _BLOCKED_TIFF_MODES:
-                    raise ValidationError(
-                        "Signed 32-bit integer TIFF images are not supported for security reasons.",
-                        code="UNSAFE_TIFF_FORMAT",
-                        recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
-                    )
-                tags = getattr(im, "tag_v2", None)
-                if tags is not None:
-                    bps = tags.get(258)  # BitsPerSample
-                    sfmt = tags.get(339)  # SampleFormat (2 = signed two's complement integer)
-                    bps_vals = bps if isinstance(bps, tuple) else (bps,)
-                    sfmt_vals = sfmt if isinstance(sfmt, tuple) else (sfmt,)
-                    has_32bit = any(isinstance(v, int) and v >= 32 for v in bps_vals)
-                    has_signed_int = any(v == 2 for v in sfmt_vals)
-                    if has_32bit and has_signed_int:
-                        raise ValidationError(
-                            "Signed 32-bit integer TIFF images are not supported "
-                            "for security reasons.",
-                            code="UNSAFE_TIFF_FORMAT",
-                            recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
-                        )
+                ensure_safe_pil_image(im)
     except ValidationError:
         raise
     except Exception as exc:
