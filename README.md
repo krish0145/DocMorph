@@ -12,23 +12,46 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18.3%20%2B%20TypeScript-61DAFB?logo=react&logoColor=111827)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Local First](https://img.shields.io/badge/processing-100%25%20local--first-8B5CF6)
+![Live Demo](https://img.shields.io/badge/demo-Render%20Free-6366F1)
+![Local First](https://img.shields.io/badge/self--hosted-local--first-8B5CF6)
 
-[Quick Start](#quick-start) · [All 12 Tools](#all-12-tools) · [Architecture](#architecture) · [Performance](#measured-performance) · [Security](#security--privacy) · [Documentation](#documentation)
+[Live Demo](https://docmorph-992a.onrender.com/) · [Quick Start](#quick-start) · [All 12 Tools](#all-12-tools) · [Cloud Limits](#live-demo--public-cloud-deployment) · [Architecture](#architecture) · [Performance](#measured-performance) · [Security](#security--privacy) · [Documentation](#documentation)
 
 </div>
 
 ---
 
+## Live Demo & Public Cloud Deployment
+
+- **Public Demo URL:** [https://docmorph-992a.onrender.com/](https://docmorph-992a.onrender.com/) *(Render Free tier — ₹0 budget, all 12 tools enabled, no account required)*
+- **Status:** Publicly accessible beta/demo with cloud-mode resource limits and privacy notices.
+
+### Hosted Demo Limits & Privacy Policy
+| Setting | Hosted Cloud Demo (Render Free) | Local Self-Hosted Mode |
+| :--- | :--- | :--- |
+| Max single file | **`20 MiB`** | `500 MiB` *(target ceiling)* |
+| Max combined merge | **`50 MiB` / `10` files** | `1 GiB` / `50` files |
+| Max PDF pages | **`100` pages** | `2,000` pages |
+| Max OCR pages | **`10` pages** | `500` pages |
+| Concurrent heavy jobs | **`1`** *(queue max `3`)* | `2` |
+| Temporary file TTL | **`15 minutes`** *(auto-cleaned every 2 min)* | `30–60 minutes` |
+| Runtime storage ceiling | **`250 MiB`** | Configurable |
+
+> **Privacy Warning (Public Demo):** Files uploaded to the public Render demo are transmitted over HTTPS and processed temporarily on a remote server, then deleted automatically after ~15 minutes (or earlier on restart/sleep). Standard filesystem deletion does **not** guarantee cryptographic disk erasure, and hosting infrastructure may record network access metadata (IP, timestamp, HTTP status). **Do not upload highly sensitive personal, legal, medical, or confidential records** — run DocMorph locally for 100% offline privacy.
+>
+> **Cold-Start Limitation:** Render Free Web Services (`512 MB RAM`, `0.1 CPU`, ephemeral disk) spin down after ~15 minutes of inactivity. The first request after sleep may take ~30–60+ seconds while the container wakes up, and in-memory job/session state resets on restart.
+
+---
+
 ## Why DocMorph?
 
-Most online document tools upload private files to third-party servers, impose daily limits, add watermarks, or lock basic features behind subscriptions. **DocMorph** runs entirely on your own machine with a modern React + TypeScript UI and a FastAPI + Python document engine.
+Most online document tools lock basic features behind subscriptions, add watermarks, or track users. **DocMorph** is free, open-source (`AGPL-3.0-or-later`), and built primarily to run locally on your own machine — with an optional Docker-packaged hosted cloud demo.
 
-- **Local-first & private** — files are processed on localhost (`127.0.0.1`) with zero external APIs, zero analytics, and zero cloud uploads.
+- **Local-first by default** — when run locally on `127.0.0.1`, files never leave your computer (zero external APIs, zero analytics, zero cloud uploads).
 - **₹0 / free forever** — unlimited daily usage, no login, no database, no Redis, no paid services.
 - **Open-source (`AGPL-3.0-or-later`)** — transparent licensing compatible with PyMuPDF.
 - **Universal format support** — PDF (`.pdf`), Microsoft Word (`.docx`), legacy Word (`.doc`), plain text (`.txt`), Markdown (`.md`), and images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff`) wherever technically supported.
-- **Multilingual OCR & Unicode PDFs** — English (`eng`), Hindi (`hin`), and Gujarati (`guj`) OCR via local Tesseract, plus properly shaped Hindi/Gujarati `TXT/MD → PDF` output via LibreOffice/HarfBuzz.
+- **Multilingual OCR & Unicode PDFs** — English (`eng`), Hindi (`hin`), and Gujarati (`guj`) OCR via Tesseract, plus properly shaped Hindi/Gujarati `TXT/MD → PDF` output via LibreOffice/HarfBuzz.
 
 ---
 
@@ -40,7 +63,7 @@ Most online document tools upload private files to third-party servers, impose d
 | 2 | **Extract Text** | Modes A (Text Only), B (Text + OCR), and C (Text + Images ZIP with JSON manifest) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md` | `.txt`, `.md`, `.docx`, `.zip` |
 | 3 | **OCR Scanner** | Local Tesseract OCR (`eng`, `hin`, `guj`) with optional OpenCV/Pillow preprocessing and confidence scores | `.pdf`, `.docx`, `.doc`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff` | `.txt`, `.docx`, searchable `.pdf` |
 | 4 | **Remove Pages** | Visual thumbnail selection, range expressions (`1,3-5,8`), odd/even/invert, blank-page detection, zero-page guard | `.pdf`, `.docx`, `.doc` | `.pdf` *(explicit conversion for Word)* |
-| 5 | **Merge Documents** | Mixed-format merge of up to 50 files with drag/keyboard reordering and optional bookmarks | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff` | `.pdf` |
+| 5 | **Merge Documents** | Mixed-format merge (`10` files cloud / up to `50` local) with drag/keyboard reordering and optional bookmarks | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tif`, `.tiff` | `.pdf` |
 | 6 | **Split Documents** | 6 modes: selected, custom ranges, every page, every N pages, odd, even | `.pdf`, `.docx`, `.doc` | `.pdf` / `.zip` |
 | 7 | **Convert Files** | Universal converter (`pdf2docx`, LibreOffice, PyMuPDF, Pillow, ReportLab, HarfBuzz Unicode `TXT/MD → PDF`) | `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, images | `.pdf`, `.docx`, `.txt`, `.md`, `.png`, `.jpg`, `.webp`, `.zip` |
 | 8 | **Compress Documents** | Ghostscript-free compression (Low / Balanced / High / Custom) with honest `no_savings` byte-for-byte fallback | `.pdf`, `.docx`, `.doc`, `.png`, `.jpg`, `.jpeg`, `.webp` | Matches input *(or `.pdf`/`.docx`)* |
@@ -173,7 +196,7 @@ DocMorph/
 │   │   ├── core/             # Config, security, upload/doc/job/file managers
 │   │   ├── services/         # Processing engines for all 12 tools
 │   │   └── utils/            # Runtime dependency detection & page ranges
-│   ├── tests/                # 65 automated pytest unit/integration/security tests
+│   ├── tests/                # 90 automated pytest unit/integration/security tests
 │   └── requirements.txt
 ├── frontend/                 # React 18 + TypeScript + Vite + Tailwind CSS
 │   └── src/
@@ -196,11 +219,11 @@ DocMorph/
 
 ## Security & Privacy
 
-- **100% local processing** — zero cloud APIs, zero telemetry, zero CDN fonts or workers.
-- **Strict upload hardening** — allowlisted extensions, magic-byte validation, DOCX ZIP-bomb/path-traversal/VBA-macro blocking, image decompression-bomb ceiling (`Pillow MAX_IMAGE_PIXELS`).
-- **API hardening** — localhost-only binding (`127.0.0.1`), `TrustedHostMiddleware` (DNS rebinding guard), strict CORS allowlist, `HttpOnly` + `SameSite=Lax` session cookies, constant-time session isolation, security headers (`nosniff`, `SAMEORIGIN`, `no-referrer`, `Permissions-Policy`).
-- **Safe subprocesses** — `100% shell=False` with isolated LibreOffice profiles and timeouts.
-- **Dependency audits (Phase 5.1):** `npm audit` → **`0 vulnerabilities`** (`react-router-dom@7.18.8`); `pip-audit` → **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940`, strictly in unused `PIL.ImageMath`). See [`SECURITY_REPORT.md`](SECURITY_REPORT.md) and [`SECURITY.md`](SECURITY.md).
+- **Local-first by default; honest cloud disclosures** — zero external paid APIs, zero telemetry, zero CDN fonts or workers. Public cloud mode displays explicit remote-processing warnings, TTL deletion notices, and AGPL-3.0 Corresponding Source links.
+- **Strict upload hardening** — allowlisted extensions, magic-byte validation, DOCX ZIP-bomb/path-traversal/VBA-macro blocking, image decompression-bomb ceiling (`Pillow MAX_IMAGE_PIXELS`), and signed 32-bit mode-`I` / `>64`-frame TIFF blocking across every untrusted `Image.open` path.
+- **API & proxy hardening** — localhost-only default binding (`127.0.0.1`), `TrustedHostMiddleware` (exact read-only `GET`/`HEAD /api/v1/health` exempt for Render internal probes), strict CORS allowlist, `HttpOnly` + `SameSite=Lax` (+ `Secure` in cloud) session cookies, constant-time session isolation, sliding-window rate limiting with `Retry-After`, Uvicorn `--no-proxy-headers` with `_ForwardedProtoMiddleware` (preserving true socket peer in `scope["client"]`), minimized cloud `/api/v1/health`, HSTS, PDF.js-compatible CSP, disabled `/docs`/`/redoc`/`/openapi.json` and diagnostics in production.
+- **Safe subprocesses** — `100% shell=False` with isolated LibreOffice profiles, timeouts, and POSIX process-group cleanup under `tini`.
+- **Dependency audits (Phase 7H):** `npm audit` → **`0 vulnerabilities`** (`react-router-dom@7.18.8`); `pip-audit` → **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `fix_versions: []`, affecting `PIL.ImageMath` which has **zero usage** in DocMorph or installed packages; defense-in-depth guards active). See [`CLOUD_SECURITY_REPORT.md`](CLOUD_SECURITY_REPORT.md), [`SECURITY_REPORT.md`](SECURITY_REPORT.md), and [`SECURITY.md`](SECURITY.md).
 
 > **Honest notice:** No software is completely vulnerability-free. Temporary files are unlinked with standard OS deletion (`shutil.rmtree`), not cryptographic disk erasure.
 
@@ -224,7 +247,9 @@ DocMorph/
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System architecture & data flow diagrams
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — Common errors & fixes
 - [`PERFORMANCE_REPORT.md`](PERFORMANCE_REPORT.md) — Measured before/after benchmarks
-- [`SECURITY_REPORT.md`](SECURITY_REPORT.md) — Security, privacy & vulnerability audit
+- [`SECURITY_REPORT.md`](SECURITY_REPORT.md) — Local security, privacy & vulnerability audit
+- [`CLOUD_SECURITY_REPORT.md`](CLOUD_SECURITY_REPORT.md) — Cloud hardening, proxy, Docker & Pillow `CVE-2026-137940` report
+- [`RENDER_DEPLOYMENT_GUIDE.md`](RENDER_DEPLOYMENT_GUIDE.md) — Render Free Docker deployment guide
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Development & PR guidelines
 - [`SECURITY.md`](SECURITY.md) — Responsible vulnerability disclosure
 - [`CHANGELOG.md`](CHANGELOG.md) — Release history

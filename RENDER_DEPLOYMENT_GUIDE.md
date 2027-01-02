@@ -114,12 +114,11 @@ _Branch: `feature/cloud-deployment` | Existing Release: `v1.0.0` (untouched on `
 - [x] `/docs`, `/redoc`, `/openapi.json`, and invalid diagnostic token all return `404`.
 - [x] Proxy check verified `selected_source: true-client-ip`, `forwarded_proto: https`, Cloudflare error `1000` on spoofed `CF-Connecting-IP`, and `xff_hop_count` `3 → 4` on spoofed `X-Forwarded-For` (mitigated in Phase 7F by never trusting leftmost XFF).
 
-## 5. Going Public Checklist (After Restricted Testing Passes)
-- [x] `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` removed (confirmed after Phase 7F).
-- [x] Cloud Docker Validation passed on `42fefef` (Run #6), `f2785cc` (Run #7), and `60a4051` (Run #8).
-- [ ] Push & validate **Phase 7H** commit (owner approval required; local commit only so far).
-- [ ] Re-deploy Render with the Phase 7H commit (owner approval required) and verify `GET /api/v1/health` still returns only `{"status":"ok","app":"DocMorph","version":"1.0.0"}` and cloud homepage copy shows temporary hosted processing.
-- [ ] `Pillow` checked against PyPI (`pip-audit`) — upgrade to `13.1.0+` immediately once published (`CVE-2026-137940` currently has `fix_versions: []`).
-- [ ] Exact deployed branch/commit publicly visible on GitHub matching `DOCMORPH_SOURCE_URL` (**AGPL-3.0 Section 13**).
-- [ ] Delete `DOCMORPH_ACCESS_GATE_TOKEN` in Render Dashboard to open public access.
+## 5. Going Public Status (`https://docmorph-992a.onrender.com/`)
+- [x] `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` and `DOCMORPH_DIAG_TOKEN` removed (confirmed disabled live).
+- [x] Cloud Docker Validation passed on `42fefef` (Run #6), `f2785cc` (Run #7), `60a4051` (Run #8), and **`1c4e70d` (Run #9)**.
+- [x] `DOCMORPH_ACCESS_GATE_TOKEN` removed by owner; homepage accessible publicly; all 12 tools live; `/api/v1/health` returns `{"status":"ok","app":"DocMorph","version":"1.0.0"}`.
+- [ ] **AGPL-3.0 Section 13 action required in Render Dashboard:** Live `/api/v1/capabilities` still returns `DOCMORPH_SOURCE_URL=https://github.com/krish0145/DocMorph/tree/4f8539c`. Update `DOCMORPH_SOURCE_URL` in Render Environment tab to `https://github.com/krish0145/DocMorph/tree/1c4e70d` *(or `https://github.com/krish0145/DocMorph/tree/feature/cloud-deployment` after pushing Phase 7I)* and redeploy.
+- [ ] Push Phase 7I commit (owner approval required) and optionally redeploy Render so updated `README`/UI copy is live.
+- [ ] Continue tracking PyPI (`pip-audit`) and upgrade `Pillow` to `13.1.0+` immediately once published (`CVE-2026-137940` currently has `fix_versions: []`).
 - [ ] Optionally merge `feature/cloud-deployment` into `main` (do **not** alter `v1.0.0` tag!) and update `DOCMORPH_SOURCE_URL` to `https://github.com/krish0145/DocMorph`.

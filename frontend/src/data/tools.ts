@@ -73,7 +73,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'live-preview',
     name: 'Live Document Preview',
     shortDescription:
-      'Inspect PDFs locally with lazy rendering, thumbnails, zoom, text search, and side-by-side output comparison.',
+      'Inspect PDFs with lazy rendering, thumbnails, zoom, text search, and side-by-side output comparison.',
     detailedDescription:
       'Reusable PDF.js document viewer designed for large documents with virtualized thumbnails, render cancellation, keyboard navigation, and original-vs-processed comparison. No direct PDF editing.',
     category: 'transformation',
@@ -108,9 +108,9 @@ export const TOOLS: ToolDefinition[] = [
     id: 'ocr-scanner',
     name: 'OCR Scanner',
     shortDescription:
-      'Recognize text in scanned PDFs, screenshots, and images using local Tesseract OCR and export searchable PDFs.',
+      'Recognize text in scanned PDFs, screenshots, and images using Tesseract OCR and export searchable PDFs.',
     detailedDescription:
-      'Local Optical Character Recognition powered by Tesseract with dynamic language-pack detection, optional image preprocessing (grayscale, denoise, contrast, threshold, deskew), and invisible-text-layer searchable PDF output.',
+      'Optical Character Recognition powered by Tesseract with dynamic language-pack detection, optional image preprocessing (grayscale, denoise, contrast, threshold, deskew), and invisible-text-layer searchable PDF output.',
     category: 'extraction',
     formats: ['PDF', 'DOCX', 'DOC', 'PNG', 'JPG', 'TIFF', 'WEBP'],
     phase: 3,
@@ -160,7 +160,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'merge-pdf',
     name: 'Merge Documents',
     shortDescription:
-      'Combine up to 50 PDF, Word, text, or image files in any order with accessible reordering and bookmarks.',
+      'Combine PDF, Word, text, or image files in any order with accessible reordering and bookmarks.',
     detailedDescription:
       'Drag-and-drop or keyboard-reorder PDFs, DOCX, DOC, TXT, MD, and images into a single PDF while preserving original page dimensions and orientations.',
     category: 'organization',
@@ -168,7 +168,7 @@ export const TOOLS: ToolDefinition[] = [
     phase: 2,
     iconName: 'Merge',
     highlights: [
-      'Up to 50 PDF files / 1 GB combined target limit',
+      'Multiple PDF, Word, text, and image files within active deployment limits',
       'Accessible move-up/move-down reordering',
       'Optional bookmark preservation and custom output filename',
     ],
@@ -213,7 +213,7 @@ export const TOOLS: ToolDefinition[] = [
     shortDescription:
       'Convert between PDF, DOCX, TXT, JPG, PNG, and searchable PDFs with DPI, margin, and layout controls.',
     detailedDescription:
-      'Unified local conversion center supporting PDF-to-TXT/DOCX/JPG/PNG, Image(s)-to-PDF, TXT-to-PDF, DOCX-to-PDF (requires LibreOffice), and Scanned-to-Searchable PDF (requires Tesseract).',
+      'Unified conversion center supporting PDF-to-TXT/DOCX/JPG/PNG, Image(s)-to-PDF, TXT-to-PDF, DOCX-to-PDF (requires LibreOffice), and Scanned-to-Searchable PDF (requires Tesseract).',
     category: 'conversion',
     formats: ['PDF', 'DOCX', 'DOC', 'TXT', 'MD', 'IMG'],
     phase: 3,
@@ -229,7 +229,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'compress-pdf',
     name: 'Compress Documents',
     shortDescription:
-      'Reduce PDF, Word, or image file sizes locally without Ghostscript using honest presets.',
+      'Reduce PDF, Word, or image file sizes without Ghostscript using honest presets.',
     detailedDescription:
       'Optimizes PDF object tables and recompresses embedded raster images safely in PDF/DOCX/images. Returns the original file untouched when compression cannot reduce size.',
     category: 'conversion',

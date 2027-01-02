@@ -150,3 +150,10 @@ Phase 7B implemented Docker packaging, `local` vs `cloud` configuration profiles
   1. Push the local Phase 7H commit (once approved) and confirm Cloud Docker Validation passes.
   2. Redeploy Render on the Phase 7H commit and confirm `GET /api/v1/health` + cloud homepage copy.
   3. Keep the public cloud warning prominent ("avoid uploading highly sensitive documents") and upgrade Pillow immediately when `13.1.0+` publishes on PyPI.
+
+## 8. Phase 7I Public Launch Verification & Project Closure (`2027-01-02`)
+- **Live URL:** [https://docmorph-992a.onrender.com/](https://docmorph-992a.onrender.com/) (Render Free, public, access gate removed by owner, all 12 tools live, `/api/v1/health` returns `{"status":"ok","app":"DocMorph","version":"1.0.0"}`, API docs & proxy diagnostics disabled).
+- **Cloud Docker Validation Run #9 (`1c4e70d`):** **`completed` / `success`** ([view run](https://github.com/krish0145/DocMorph/actions/runs/52951033037)).
+- **AGPL-3.0 Corresponding Source mismatch flagged:** Live `/api/v1/capabilities` currently returns `source_url: "https://github.com/krish0145/DocMorph/tree/4f8539c"`. `git grep 4f8539c` returned zero hits in the repository (`render.yaml` already uses `https://github.com/krish0145/DocMorph/tree/feature/cloud-deployment`). **Action for owner:** update `DOCMORPH_SOURCE_URL` in Render Dashboard Environment tab to match the deployed revision (`.../tree/1c4e70d` or `.../tree/feature/cloud-deployment`).
+- **Dependency recheck (`2027-01-02`):** `npm audit` → **`0 vulnerabilities`**; `pip-audit` → **`1` unpatched upstream advisory** (`pillow 13.0.0`, `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `fix_versions: []`), `0` advisories across all other 68 Python packages.
+- **Final local verification:** `pytest -q`: **`90 passed in 84.41s`**; `ruff check app tests`: `All checks passed!`; `pip check`: `No broken requirements found.`; frontend `typecheck` + `build`: passed (`6.32s`).

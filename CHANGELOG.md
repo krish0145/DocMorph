@@ -5,6 +5,17 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7I (`feature/cloud-deployment`, local commit)
+
+### Changed
+- **Documentation & Live Demo (`README.md`):** Added public Live Demo link (`https://docmorph-992a.onrender.com/`), hosted vs. local limits table, cloud privacy warning, 15-minute TTL deletion policy, Render Free cold-start limitations, updated `90` test count, and Phase 7H security audit summary.
+- **Cloud-accurate UI copy (`DocMorphLogo.tsx`, `tools.ts`, `HomePage.tsx`, `OcrScannerPage.tsx`, `ExtractTextPage.tsx`, `CompressDocumentsPage.tsx`, `MergePdfPage.tsx`):** Replaced remaining static `"Local Toolkit"` / `"locally"` / `"up to 50"` / `"1 GB"` text with mode-neutral or live-limit-driven copy (merge queue now shows dynamic `max_merge_files` and `max_combined_upload_bytes`, OCR shows `Server` vs. `Local`).
+
+### Verified
+- Public Render Free deployment live at `https://docmorph-992a.onrender.com/` (all 12 tools accessible without token, minimized `/api/v1/health`, disabled `/docs` & diagnostics, manual merge verified); **Cloud Docker Validation Run #9 (`1c4e70d`) `success`**.
+- Identified outdated live AGPL link (`https://github.com/krish0145/DocMorph/tree/4f8539c`) originates in Render's `DOCMORPH_SOURCE_URL` environment variable (zero matches in Git; `render.yaml` already uses `feature/cloud-deployment`). Documented for owner update in Render Dashboard.
+- **`90/90` backend `pytest` passed (`84.41s`)**, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` passed (`6.32s`), `npm audit` `0` vulnerabilities, `pip-audit` (`2027-01-02`) `1` unpatched upstream (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`).
+
 ## [Unreleased] - Phase 7H (`feature/cloud-deployment`, local commit)
 
 ### Security

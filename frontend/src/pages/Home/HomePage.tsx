@@ -56,7 +56,7 @@ const STEPS = [
   { num: '01', title: 'Choose a tool', text: 'Pick from 12 focused document utilities.' },
   { num: '02', title: 'Upload your document', text: 'Drag and drop files with validation and limits.' },
   { num: '03', title: 'Configure and process', text: 'Tune settings and monitor real progress.' },
-  { num: '04', title: 'Preview and download', text: 'Inspect outputs locally and export cleanly.' },
+  { num: '04', title: 'Preview and download', text: 'Inspect outputs and export cleanly.' },
 ];
 
 export default function HomePage() {

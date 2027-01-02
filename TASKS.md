@@ -211,4 +211,15 @@
 - [x] Scan `backend/app` and all installed third-party packages for `ImageMath`/`_imagingmath`/`lambda_eval` (**0 matches**)
 - [x] Add shared `ensure_safe_pil_image(im)` (`security.py`) across all untrusted `Image.open` paths (`file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `image_extractor.py`, `watermark_service.py`) + cloud `capabilities` note (`system.py`)
 - [x] Add 8 regression tests (`test_phase7h_pillow_security.py`); run full `pytest`, `ruff`, `pip check`, `pip-audit`, `npm audit`, and frontend build (`9.03s`)
-- [ ] **Owner approval:** Push Phase 7H commit, verify CI, redeploy Render, then remove `DOCMORPH_ACCESS_GATE_TOKEN` for public launch (keep tracking PyPI for Pillow `13.1.0+`)
+- [x] Push `1c4e70d` & confirm **Cloud Docker Validation Run #9** completed **`success`**
+- [x] Public Render Free deployment live at `https://docmorph-992a.onrender.com/` (access gate removed, all 12 tools live, minimized `/api/v1/health`, docs & diagnostics disabled, manual merge verified)
+
+### 7I — Final Public Launch & Project Closure
+- [x] Verify Git state (`feature/cloud-deployment`, `1c4e70d`), `v1.0.0` tag (`cbba88b`), Run #9 (`success`), and live `/api/v1/capabilities` & `/api/v1/health`
+- [x] Diagnose outdated AGPL Corresponding Source link (`https://github.com/krish0145/DocMorph/tree/4f8539c` lives in Render env var `DOCMORPH_SOURCE_URL`, not Git; `render.yaml` already points to `feature/cloud-deployment`)
+- [x] Update `README.md` with Live Demo link, hosted limits table, privacy warning, TTL deletion policy, Render Free cold-start limitation, and `90` tests / Phase 7H security summary
+- [x] Fix remaining misleading local-only copy & hardcoded merge limits (`DocMorphLogo.tsx`, `tools.ts`, `HomePage.tsx`, `OcrScannerPage.tsx`, `ExtractTextPage.tsx`, `CompressDocumentsPage.tsx`, `MergePdfPage.tsx`)
+- [x] Recheck `pip-audit` (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`; 68 other packages clean) & `npm audit` (`0` vulnerabilities)
+- [x] Run full backend **`pytest` (`90/90` passed in `84.41s`)**, `ruff` clean, `pip check` clean, frontend `typecheck` + `build` (`6.32s`)
+- [ ] **Owner action required:** Update Render env var `DOCMORPH_SOURCE_URL` from `.../tree/4f8539c` to match the deployed revision (`https://github.com/krish0145/DocMorph/tree/1c4e70d` or `.../tree/feature/cloud-deployment`) for **AGPL-3.0 Section 13** compliance
+- [ ] **Owner approval:** Push Phase 7I commit to `origin/feature/cloud-deployment` (and decide separately whether to redeploy Render or merge to `main`, keeping `v1.0.0` untouched)

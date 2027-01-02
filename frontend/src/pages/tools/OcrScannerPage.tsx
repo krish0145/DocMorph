@@ -7,6 +7,7 @@ import { ProcessingPanel } from '../../components/processing/ProcessingPanel';
 import { ResultsPanel } from '../../components/results/ResultsPanel';
 import { LivePreview } from '../../components/preview/LivePreview';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
+import { useDeploymentInfo } from '../../hooks/useDeploymentInfo';
 import { useJobMonitor } from '../../hooks/useJobMonitor';
 import { useToast } from '../../components/common/Toast';
 import { cancelJob, deleteDocument, startOcr } from '../../services/api';
@@ -22,6 +23,7 @@ const LANG_LABELS: Record<string, string> = {
 
 export default function OcrScannerPage() {
   const status = useBackendStatus();
+  const deployment = useDeploymentInfo();
   const { notify } = useToast();
   const installedLangs = (
     status.capabilities?.dependencies.external.tesseract?.languages ?? []
@@ -119,8 +121,8 @@ export default function OcrScannerPage() {
             <div>
               <h2 className="text-base font-semibold text-dm-primary">OCR Settings</h2>
               <p className="text-xs text-dm-muted">
-                {docs.length === 1 ? docs[0].filename : `${docs.length} images queued`} · Local
-                Tesseract OCR
+                {docs.length === 1 ? docs[0].filename : `${docs.length} images queued`} ·{' '}
+                {deployment.isCloud ? 'Server' : 'Local'} Tesseract OCR
               </p>
             </div>
             <button
