@@ -728,7 +728,7 @@ def test_live_uvicorn_no_proxy_headers_blocks_xff_spoofing(tmp_path: Path) -> No
     import sys
     import time
 
-    import httpx
+    import httpx2
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -774,7 +774,7 @@ def test_live_uvicorn_no_proxy_headers_blocks_xff_spoofing(tmp_path: Path) -> No
     )
     base = f"http://127.0.0.1:{port}"
     try:
-        with httpx.Client(timeout=5.0, trust_env=False) as client:
+        with httpx2.Client(timeout=5.0, trust_env=False) as client:
             ready = False
             last_err = ""
             deadline = time.time() + 15.0
@@ -787,7 +787,7 @@ def test_live_uvicorn_no_proxy_headers_blocks_xff_spoofing(tmp_path: Path) -> No
                         ready = True
                         break
                     last_err = f"status={resp_h.status_code} body={resp_h.text[:120]}"
-                except httpx.HTTPError as exc:
+                except httpx2.HTTPError as exc:
                     last_err = repr(exc)
                     time.sleep(0.15)
             assert ready, f"Live Uvicorn server failed to become healthy ({last_err})"
