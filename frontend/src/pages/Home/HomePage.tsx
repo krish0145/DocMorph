@@ -12,7 +12,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { TOOL_CATEGORIES, TOOLS, type ToolCategoryId } from '../../data/tools';
+import { formatBytes } from '../../services/api';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
+import { useDeploymentInfo } from '../../hooks/useDeploymentInfo';
 import { HeroVisual } from '../../components/home/HeroVisual';
 import { BackendStatusStrip } from '../../components/home/BackendStatusStrip';
 import { ToolCard } from '../../components/home/ToolCard';
@@ -54,11 +56,17 @@ const STEPS = [
   { num: '01', title: 'Choose a tool', text: 'Pick from 12 focused document utilities.' },
   { num: '02', title: 'Upload your document', text: 'Drag and drop files with validation and limits.' },
   { num: '03', title: 'Configure and process', text: 'Tune settings and monitor real progress.' },
-  { num: '04', title: 'Preview and download', text: 'Inspect outputs locally and export cleanly.' },
+  { num: '04', title: 'Preview and download', text: 'Inspect outputs and export cleanly.' },
 ];
 
 export default function HomePage() {
   const status = useBackendStatus();
+  const deployment = useDeploymentInfo();
+  const isCloud = status.capabilities?.deployment_mode === 'cloud' || deployment.isCloud;
+  const ttlMinutes = Math.max(
+    1,
+    Math.round(((status.capabilities?.limits.output_ttl_seconds ?? deployment.limits?.output_ttl_seconds) ?? 900) / 60),
+  );
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ToolCategoryId | 'all'>('all');
 
@@ -110,7 +118,9 @@ export default function HomePage() {
             >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-dm-accent/30 bg-dm-accent/10 px-3.5 py-1.5 text-xs font-semibold text-dm-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                All 12 Tools Live · Local-First · Open Source (AGPL-3.0)
+                {isCloud
+                  ? `All 12 Tools Live · Hosted Demo (${ttlMinutes}m TTL) · AGPL-3.0`
+                  : 'All 12 Tools Live · Local-First · Open Source (AGPL-3.0)'}
               </div>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-dm-primary sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
@@ -168,8 +178,9 @@ export default function HomePage() {
               12 Focused Document Tools
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-dm-muted sm:text-base">
-              All 12 document tools are live locally with real backend processing, universal
-              PDF/DOCX/DOC support, and zero cloud uploads.
+              {isCloud
+                ? `All 12 document tools are live with real backend processing, universal PDF/DOCX/DOC support, and temporary hosted processing (${ttlMinutes}-minute auto-delete).`
+                : 'All 12 document tools are live locally with real backend processing, universal PDF/DOCX/DOC support, and zero cloud uploads.'}
             </p>
           </div>
 
@@ -270,6 +281,18 @@ export default function HomePage() {
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {BENEFITS.map((item) => {
               const Icon = item.icon;
+              let title = item.title;
+              let description = item.description;
+              if (item.title === 'Local-First Processing' && isCloud) {
+                title = 'Temporary Cloud Processing';
+                description = `Files are processed temporarily on this hosted server and auto-deleted after ${ttlMinutes} minutes. Run locally for offline privacy.`;
+              } else if (item.title === 'Large-File Architecture' && status.capabilities) {
+                const maxFile = formatBytes(status.capabilities.limits.max_file_size_bytes);
+                title = isCloud ? 'Bounded Cloud Resources' : item.title;
+                description = isCloud
+                  ? `Chunked streaming uploads with provisional ${maxFile}/file, ${status.capabilities.limits.max_pdf_pages}-page, and single-worker safety caps.`
+                  : `Designed around chunked streaming uploads, bounded workers, and ${maxFile} target limits.`;
+              }
               return (
                 <div
                   key={item.title}
@@ -278,10 +301,8 @@ export default function HomePage() {
                   <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-dm-accent/15 text-dm-accent">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <h3 className="text-base font-semibold text-dm-primary">{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-dm-muted">
-                    {item.description}
-                  </p>
+                  <h3 className="text-base font-semibold text-dm-primary">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-dm-muted">{description}</p>
                 </div>
               );
             })}

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from app.core.exceptions import ServiceBusyError
 from app.core.session import get_session_id
 from app.services.file_converter import OrientationPreset, PageSizePreset, convert_files_task
 from app.services.image_extractor import extract_images_task
@@ -123,14 +125,36 @@ class ConvertRequest(BaseModel):
     output_filename: str | None = Field(default=None, max_length=150)
 
 
+def _doc_conversion_guard(request: Request, doc_extension: str):
+    """Acquire shared heavy_job_semaphore when analyzing legacy .doc (LibreOffice)."""
+    if doc_extension != ".doc":
+        return nullcontext()
+    sem = request.app.state.job_manager.heavy_job_semaphore
+    if not sem.acquire(timeout=30.0):
+        raise ServiceBusyError(
+            "Server is busy converting another document. Please retry shortly."
+        )
+
+    class _ReleaseCtx:
+        def __enter__(self_inner):
+            return None
+
+        def __exit__(self_inner, *_exc):
+            sem.release()
+            return False
+
+    return _ReleaseCtx()
+
+
 @router.post("/smart-replace/analyze", summary="Detect Smart Replace matches before export")
-async def smart_replace_analyze(payload: SmartReplaceAnalyzeRequest, request: Request) -> dict:
+def smart_replace_analyze(payload: SmartReplaceAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
     rules = _to_rules(payload.rules)
-    return analyze_document_matches(
-        doc, rules, payload.page_range, settings=request.app.state.settings
-    )
+    with _doc_conversion_guard(request, doc.extension):
+        return analyze_document_matches(
+            doc, rules, payload.page_range, settings=request.app.state.settings
+        )
 
 
 @router.post("/smart-replace", summary="Apply Smart Replace in background job")
@@ -560,12 +584,13 @@ class PageNumbersRequest(BaseModel):
 
 
 @router.post("/smart-replace/dates/analyze", summary="Detect common & ambiguous dates")
-async def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
+def analyze_dates(payload: DateAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
-    return detect_dates_in_document(
-        doc, page_range=payload.page_range, settings=request.app.state.settings
-    )
+    with _doc_conversion_guard(request, doc.extension):
+        return detect_dates_in_document(
+            doc, page_range=payload.page_range, settings=request.app.state.settings
+        )
 
 
 @router.post("/smart-replace/dates/apply", summary="Replace dates preserving original formats")
@@ -646,17 +671,18 @@ class WorkspaceApplyRequest(WorkspaceAnalyzeRequest):
     "/smart-replace/workspace/analyze",
     summary="Analyze pending Smart Replace operations (Text, Dates, Page Numbers)",
 )
-async def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
+def workspace_analyze(payload: WorkspaceAnalyzeRequest, request: Request) -> dict:
     session_id = get_session_id(request)
     doc = request.app.state.document_store.get(payload.document_id, session_id)
-    return analyze_unified_workspace(
-        doc,
-        request.app.state.settings,
-        text_rules=payload.text_rules,
-        date_rules=payload.date_rules,
-        page_numbers=payload.page_numbers,
-        page_range=payload.page_range,
-    )
+    with _doc_conversion_guard(request, doc.extension):
+        return analyze_unified_workspace(
+            doc,
+            request.app.state.settings,
+            text_rules=payload.text_rules,
+            date_rules=payload.date_rules,
+            page_numbers=payload.page_numbers,
+            page_range=payload.page_range,
+        )
 
 
 @router.post(

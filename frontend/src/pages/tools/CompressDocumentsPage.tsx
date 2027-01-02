@@ -74,7 +74,7 @@ export default function CompressDocumentsPage() {
           <div>
             <h2 className="text-base font-semibold text-dm-primary">Compression Settings</h2>
             <p className="text-xs text-dm-muted">
-              Uses local PyMuPDF + Pillow optimization (no Ghostscript). Originals are preserved if
+              Uses PyMuPDF + Pillow optimization (no Ghostscript). Originals are preserved if
               compression cannot shrink the file.
             </p>
           </div>

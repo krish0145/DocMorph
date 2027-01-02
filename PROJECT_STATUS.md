@@ -1,11 +1,13 @@
 # PROJECT_STATUS.md — DocMorph
 
-_Last updated: 2026-12-27 (v1.0.0 release candidate prepared & synchronized)_
+_Last updated: 2027-01-02 (Phase 7I final public launch closure on `feature/cloud-deployment`; local commit only; `v1.0.0` release untouched)_
 
 ## Current Phase
-- **Release Candidate `v1.0.0`** (Completed & Verified — **ready for owner approval to publish to GitHub & tag `v1.0.0`**)
+- **Published Release:** `v1.0.0` on `main` (tag `cbba88b`, untouched)
+- **Live Public Cloud Demo:** [https://docmorph-992a.onrender.com/](https://docmorph-992a.onrender.com/) (Render Free tier, ₹0, all 12 tools publicly accessible without access token; `/api/v1/health` returns minimized `{"status":"ok","app":"DocMorph","version":"1.0.0"}`)
+- **Active Feature Branch:** `feature/cloud-deployment` — **Phase 7I Complete (local commit, awaiting approval to push)** (`Cloud Docker Validation` Run #9 on `1c4e70d` **passed**; updated `README.md` with Live Demo/limits/privacy/cold-starts; audited & fixed remaining local-only copy and dynamic merge limits in `DocMorphLogo.tsx`, `tools.ts`, `HomePage.tsx`, `OcrScannerPage.tsx`, `ExtractTextPage.tsx`, `CompressDocumentsPage.tsx`, `MergePdfPage.tsx`; flagged outdated live `DOCMORPH_SOURCE_URL=https://github.com/krish0145/DocMorph/tree/4f8539c` in Render env vars — **must be updated in Render Dashboard by owner**; **`90/90` pytest green**, `ruff` clean, `pip check` clean, frontend build `6.32s`, `npm audit` 0, `pip-audit` 1 unpatched upstream `CVE-2026-137940`). See [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md) and [RENDER_DEPLOYMENT_GUIDE.md](RENDER_DEPLOYMENT_GUIDE.md).
 - **Visual assets:** 8 real high-resolution synthetic screenshots saved under `docs/screenshots/` and embedded in `README.md`.
-- **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) (DOCX ZIP-bomb/macro guards, HTTP security headers, `npm audit`, license verification, Git-history audit).
+- **Security report:** See [SECURITY_REPORT.md](SECURITY_REPORT.md) and [CLOUD_SECURITY_REPORT.md](CLOUD_SECURITY_REPORT.md).
 - **Performance report:** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Verified 12-Tool Compatibility Matrix

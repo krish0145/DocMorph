@@ -5,6 +5,108 @@ All notable changes to DocMorph will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Phase 7I (`feature/cloud-deployment`, local commit)
+
+### Changed
+- **Documentation & Live Demo (`README.md`):** Added public Live Demo link (`https://docmorph-992a.onrender.com/`), hosted vs. local limits table, cloud privacy warning, 15-minute TTL deletion policy, Render Free cold-start limitations, updated `90` test count, and Phase 7H security audit summary.
+- **Cloud-accurate UI copy (`DocMorphLogo.tsx`, `tools.ts`, `HomePage.tsx`, `OcrScannerPage.tsx`, `ExtractTextPage.tsx`, `CompressDocumentsPage.tsx`, `MergePdfPage.tsx`):** Replaced remaining static `"Local Toolkit"` / `"locally"` / `"up to 50"` / `"1 GB"` text with mode-neutral or live-limit-driven copy (merge queue now shows dynamic `max_merge_files` and `max_combined_upload_bytes`, OCR shows `Server` vs. `Local`).
+
+### Verified
+- Public Render Free deployment live at `https://docmorph-992a.onrender.com/` (all 12 tools accessible without token, minimized `/api/v1/health`, disabled `/docs` & diagnostics, manual merge verified); **Cloud Docker Validation Run #9 (`1c4e70d`) `success`**.
+- Identified outdated live AGPL link (`https://github.com/krish0145/DocMorph/tree/4f8539c`) originates in Render's `DOCMORPH_SOURCE_URL` environment variable (zero matches in Git; `render.yaml` already uses `feature/cloud-deployment`). Documented for owner update in Render Dashboard.
+- **`90/90` backend `pytest` passed (`84.41s`)**, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` passed (`6.32s`), `npm audit` `0` vulnerabilities, `pip-audit` (`2027-01-02`) `1` unpatched upstream (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`).
+
+## [Unreleased] - Phase 7H (`feature/cloud-deployment`, local commit)
+
+### Security
+- **Unified Pillow `CVE-2026-137940` defense-in-depth (`security.py`, `file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `image_extractor.py`, `watermark_service.py`):** Added shared `ensure_safe_pil_image(im)` helper rejecting signed 32-bit mode-`I` images and TIFF tag `BitsPerSample >= 32` + `SampleFormat == 2` across **every** untrusted `Image.open` decode path (preserving safe embedded images in PDF/DOCX and normal 8-bit TIFF workflows).
+- **Honest cloud capability disclosure (`system.py`):** Added cloud-mode `capabilities` note stating signed 32-bit mode-`I` TIFFs and `>64`-frame TIFFs are blocked pending upstream Pillow `13.1.0+`.
+
+### Verified
+- Confirmed via PyPI JSON, GitHub Advisory API (`GHSA-rr9w-vmjp-9cg9`), `python-pillow/Pillow` tags, and `pip-audit` that `pillow 13.0.0` remains latest with no patched release (`fix_versions: []`). Scanned `backend/app` and all installed third-party packages: **0 `ImageMath` / `_imagingmath` / `lambda_eval` references**.
+- Added `backend/tests/test_phase7h_pillow_security.py` (8 regression tests), verified **`90/90` backend `pytest` passed (`82.74s`)**, `ruff` clean, `pip check` clean, frontend build `9.03s`, `npm audit` `0` vulnerabilities, and Cloud Docker Validation **Run #8 (`60a4051`) `success`**.
+
+## [Unreleased] - Phase 7G (`feature/cloud-deployment`)
+
+### Security
+- **Disable Uvicorn proxy header rewriting (`Dockerfile`, `main.py`):** Replaced `--proxy-headers --forwarded-allow-ips=*` with explicit `--no-proxy-headers` so `scope["client"]` always preserves the real socket peer address instead of being overwritten by client-controlled leftmost `X-Forwarded-For`. Added pure-ASGI `_ForwardedProtoMiddleware` (enabled only when `trust_proxy_headers=True`) to propagate rightmost `x-forwarded-proto` (`http`/`https`) into `scope["scheme"]` without touching `scope["client"]`.
+- **Live Uvicorn & smoke-test verification (`test_phase7b_cloud_security.py`, `scripts/cloud_smoke_test.py`):** Added live `uvicorn --no-proxy-headers` integration test verifying `selected_source == "socket"`, `forwarded_proto == "https"`, and `429` enforcement under rotating spoofed `X-Forwarded-For` without edge headers; fixed `HttpSession` to omit `True-Client-IP` when `client_ip=""` and added a no-edge spoofed-XFF check to `scripts/cloud_smoke_test.py`.
+
+### Fixed
+- **Cloud-mode homepage copy (`HomePage.tsx`):** Updated catalog subtitle so cloud deployments display temporary hosted processing (`{ttlMinutes}-minute auto-delete`) instead of `"live locally ... zero cloud uploads"`.
+- **Config comment & CI queue hygiene (`config.py`, `cloud-validation.yml`):** Removed outdated `leftmost XFF` comment and added `concurrency` (`cancel-in-progress: true`) to `cloud-validation.yml`.
+
+### Verified
+- `82/82` backend `pytest` passed (`100.16s`), `ruff` clean, `pip check` clean, YAML/syntax checks passed, frontend `tsc` + `vite build` passed (`6.00s`), `npm audit` `0` vulnerabilities, `pip-audit` `1` unpatched upstream (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`). Prior Cloud Docker Validation Runs #6 (`42fefef`) and #7 (`f2785cc`) both completed `success`.
+
+## [Unreleased] - Phase 7F (`feature/cloud-deployment`)
+
+### Security
+- **Conservative proxy IP fallback (`rate_limiter.py`, `system.py`):** Never trusts client-controlled leftmost `X-Forwarded-For` values. With `trusted_proxy_hops=0` (Render/Cloudflare default), accepts only edge-overwritten `True-Client-IP` / `CF-Connecting-IP` and falls back to socket peer if absent or malformed; reads `X-Forwarded-For` right-to-left (`parts[-trusted_proxy_hops]`) and `X-Real-IP` only when `trusted_proxy_hops >= 1` and sufficient hops exist.
+- **Minimized cloud health response (`system.py`, `schemas/common.py`, `frontend/src/types/api.ts`, `BackendStatusStrip.tsx`):** Public cloud `GET /api/v1/health` now returns strictly `{"status": "ok", "app": "DocMorph", "version": "1.0.0"}` (`response_model_exclude_none=True`); full operational fields remain preserved in `local` mode and `HEAD /api/v1/health` remains `200`.
+- **Pillow `CVE-2026-137940` defense-in-depth (`image_extractor.py`):** Audited all 9 `Image.open` sites and added signed 32-bit mode-`I` raster skipping for embedded `word/media/*` images. Re-verified `pip-audit` (`pillow 13.0.0`, `fix_versions: []` — upstream patch still pending) and `npm audit` (`0` vulnerabilities).
+
+### Verified
+- Phase 7E live Render Free checks passed on `https://docmorph-992a.onrender.com` (12/12 tools, `Secure; HttpOnly; SameSite=Lax` cookies, cross-session `GET`/`DELETE` `403`, cleanups `200`, post-cleanup `404`, docs & invalid diag token `404`, proxy header behavior recorded).
+- Added Phase 7F regression tests (`80/80` backend pytest passed in `90.40s`, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` `7.41s`, `scripts/cloud_smoke_test.py` updated to assert minimized cloud health keys).
+
+## [Unreleased] - Phase 7D (`feature/cloud-deployment`)
+
+### Fixed (Phase 7D.1)
+- Resolved Render internal health-check HTTP `400` (`Invalid host header` from `10.237.24.252`): added pure-ASGI `_HealthExemptTrustedHostMiddleware` (`backend/app/main.py`) exempting **only** exact `GET`/`HEAD /api/v1/health` from `TrustedHostMiddleware` while keeping strict host validation on all other routes/subpaths/methods (no wildcard hosts, no weakened access gate or rate limiter).
+- Added `HEAD` support to `/api/v1/health` (`system.py`), updated `render.yaml` hostname (`docmorph-992a.onrender.com`), added regression tests (`test_phase5_security.py`, `test_phase7b_cloud_security.py`), and added internal probe simulation to `scripts/cloud_smoke_test.py`.
+
+### Added
+- Defense-in-depth `validate_tiff_safety()` (`backend/app/core/security.py`) rejecting signed 32-bit mode-`I` TIFFs (`UNSAFE_TIFF_FORMAT`) as an interim mitigation for `CVE-2026-137940` while `pillow 13.0.0` remains latest on PyPI.
+- Opt-in non-sensitive `GET /api/v1/diagnostics/proxy` (`system.py`), disabled by default and gated by `DOCMORPH_ENABLE_PROXY_DIAGNOSTICS` + `DOCMORPH_DIAG_TOKEN`, returning header-presence metadata without raw IPs, tokens, or PII.
+- Optional restricted-preview access gate (`DOCMORPH_ACCESS_GATE_TOKEN` in `main.py`, `/api/v1/health` exempted) supporting `X-DocMorph-Access` header and one-time `/?access=<token>` `303` cookie handshake.
+- `RENDER_DEPLOYMENT_GUIDE.md` with step-by-step Render Free setup, staging verification, and go-public checklists; updated `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `DOCMORPH_RATE_LIMIT_JOB_STATUS_PER_MINUTE="60"`).
+
+### Verified
+- Recorded two independent green constrained Docker validation runs (**#4 & #5** on `b7e2533`, `512 MiB` RAM / no extra swap / `0.1 CPU`).
+
+## [Unreleased] - Phase 7C (`feature/cloud-deployment`)
+
+### Fixed (Phase 7C.3)
+- Computed accurate remaining-window `Retry-After` seconds inside `SlidingWindowRateLimiter` (`rate_limiter.py`, `exceptions.py`, `main.py`) instead of hardcoded `60`.
+- Added dedicated bounded `job_status` rate-limit bucket (`DOCMORPH_RATE_LIMIT_JOB_STATUS_PER_MINUTE=60` in cloud mode) for read-only `GET /api/v1/jobs/{job_id}` polling so status checks never starve upload/download budgets while still blocking abusive polling.
+- Upgraded `frontend/src/services/api.ts` (`ApiError.status`/`retryAfterSeconds`, bounded `429` retry on idempotent chunk `PUT`s only) and `frontend/src/hooks/useJobMonitor.ts` (adaptive `1.5s–4s` polling, bounded `429` recovery without resubmitting jobs).
+- Updated `scripts/cloud_smoke_test.py` `wait_job()` to poll adaptively (`2.0s–4.0s`) and respect bounded `Retry-After`, plus added regression tests (`75/75` backend pytest passing, frontend build `6.64s`).
+
+### Fixed (Phase 7C.2)
+- Explicit `404` JSON response for disabled `/docs`, `/docs/*`, `/redoc`, `/redoc/*`, and `/openapi.json` inside `serve_spa` (`main.py`) so SPA fallback never returns `200 index.html` in cloud mode; local-mode Swagger verified intact with SPA `dist` mounted.
+- Added **`tini`** as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`) in `Dockerfile` to reap reparented zombie descendants and forward `SIGTERM`; hardened `ProcessLookupError`/`OSError` handling in `run_safe_subprocess` (`security.py`).
+- Fixed `_check_orphans` self-match bug in `scripts/cloud_smoke_test.py` (excludes self/parent/PID 1, separates live orphans from zombies via `/proc/<pid>/stat`), updated `chk_posix_killpg` (`timeout=3` for `0.1 CPU`, polls `/proc/{cpid}/stat` for reaping with full diagnostics), and added explicit job deletion + `uploads/`/`documents/`/`jobs/` byte breakdown verifying `0` leaked bytes (Run #2's `153,452 B` were completed job outputs awaiting TTL expiration).
+- Added regression tests for disabled docs vs local Swagger with SPA mounted and failed/timed-out job temp cleanup (`74/74` backend pytest passing).
+
+### Fixed (Phase 7C.1)
+- Fixed smoke-test response-field mismatches discovered in Cloud Docker Validation #1 (`11/12` passed, `174.1 MB / 512 MB` peak RAM): `page_remover.py` returns `remaining_pages` (not `output_pages`) and `pdf_merger.py` returns `total_pages` (not `output_pages`, which logged `Nonep`).
+- Strengthened `scripts/cloud_smoke_test.py` to download and inspect actual PDF bytes via PyMuPDF for Remove Pages (`Page 1` & `Page 3` retained, `Page 2` removed) and Merge Files (`5` pages with PDF + DOCX content), verify Split ZIP flags, and rotate spoofed `X-Forwarded-For` headers during live `429` rate-limit testing.
+- Explicitly configured `DOCMORPH_TRUSTED_PROXY_HOPS="0"` in `render.yaml` and `.github/workflows/cloud-validation.yml`.
+
+### Added
+- Constrained Docker validation workflow (`.github/workflows/cloud-validation.yml`) running the production image under `--memory=512m --memory-swap=512m --cpus=0.1` on `ubuntu-latest` with `permissions: contents: read`.
+- Zero-dependency synthetic smoke test script (`scripts/cloud_smoke_test.py`) covering all 12 tools, non-root execution, SPA/HSTS/CSP/404, LibreOffice + Tesseract (`eng`/`hin`/`guj`), cookie flags, cross-session isolation, oversized chunk cap, per-IP rate limiting, simultaneous heavy-job serialization, POSIX `os.killpg` grandchild cleanup, peak memory (`docker stats`), OOM flag, orphan process check, and temp storage cleanup.
+- `CLOUD_VALIDATION_REPORT.md` distinguishing locally executed tests from pending GitHub Actions container tests.
+
+### Fixed
+- Expanded `heavy_job_semaphore` coverage to **all 14 job operations** (`job_manager.py`) and guarded legacy `.doc` calls inside all 3 synchronous `analyze` routes (`tools.py`) via `_doc_conversion_guard`.
+- Hardened proxy IP resolution (`rate_limiter.py`, `config.py`): prefers `True-Client-IP` / `CF-Connecting-IP` on Render/Cloudflare, adds `DOCMORPH_TRUSTED_PROXY_HOPS` for right-to-left hop selection on standard appending proxies, and strictly ignores proxy headers when `trust_proxy_headers=False`.
+- Verified transitive `ImageMath` scan across installed Python deps and noted honestly that unused imports reduce exposure without replacing an upstream Pillow patch (`73/73` backend pytest passing).
+
+## [Unreleased] - Phase 7B (`feature/cloud-deployment`)
+
+### Added
+- **Local vs. cloud deployment profiles (`backend/app/config.py`):** Preserves all local defaults (`500 MiB`/file, `2,000` pages, `500` OCR pages); `DOCMORPH_DEPLOYMENT_MODE=cloud` applies conservative Render Free provisional limits (`20 MiB`/file, `50 MiB` merge, `10` merge files, `100` PDF pages, `10` OCR pages, `2 MiB` chunks, `1` worker, `1` heavy job, `3` queued jobs, `15` docs/session, `250 MiB` runtime storage, `900s` TTL, `120s` timeout, `128 MiB` free-disk floor, `cookie_secure=True`, `trust_proxy_headers=True`, `rate_limit_enabled=True`, `enable_api_docs=False`).
+- **Cloud security hardening:** Bounded streaming chunk reads (`uploads.py`), sliding-window per-IP rate limiter (`rate_limiter.py`), global runtime storage & job queue bounds, single-slot heavy-job semaphore (`job_manager.py`, `documents.py`), POSIX process-group cleanup on subprocess timeout (`security.py`), threadpool execution for blocking preview/analyze routes, preview lock pruning, `Content-Disposition` filename sanitization on `stream_preview_pdf`, and cloud HSTS + PDF.js-compatible CSP headers (`main.py`).
+- **Docker & Render blueprint:** Multi-stage non-root `Dockerfile` (`node:22-alpine` → `python:3.12-slim`, `libreoffice-writer`/`core`, `tesseract-ocr-{eng,hin,guj,osd}`, Noto/Lohit/DejaVu Indic fonts, health check), `.dockerignore`, and `render.yaml` (`plan: free`, `autoDeploy: false`).
+- **Same-origin SPA serving (`main.py`):** Serves compiled `frontend/dist` with `/assets` mount, traversal protection, SPA fallback, and `404` JSON on unknown `/api/*` paths when present; local dev behavior unchanged.
+- **Deployment-mode-aware UI & AGPL-3.0 disclosures:** Added `DeploymentProvider` (`useDeploymentInfo.tsx`), cloud banners/copy on `ToolPageShell`, `UploadZone`, `HomePage`, `PrivacyPage`, `BackendStatusStrip`, and `HeroVisual`, and prominent AGPL-3.0 Corresponding Source links in `Footer`, `PrivacyPage`, and `AboutPage`.
+- **Tests & docs:** `backend/tests/test_phase7b_cloud_security.py` (7 tests) and `CLOUD_SECURITY_REPORT.md` (`72/72` backend pytest passing, `ruff` 0 errors, frontend build `9.30s`).
+
+### Verified
+- Confirmed directly via `pip index versions pillow` and `pip-audit --format json` that `CVE-2026-137940` (`GHSA-rr9w-vmjp-9cg9`, unused `PIL.ImageMath`) remains unpatched on PyPI (`pillow 13.0.0` latest; `13.1.0` not yet released). `npm audit`: `0 vulnerabilities`. Docker is not installed on this host, so container runtime testing remains pending.
+
 ## [1.0.0] - 2026-12-27 (Release Candidate — All 12 Tools Live)
 
 ### Changed

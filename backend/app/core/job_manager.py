@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Settings
-from app.core.exceptions import DocMorphError, NotFoundError
+from app.core.exceptions import DocMorphError, NotFoundError, ServiceBusyError
 from app.core.file_manager import FileManager
 from app.core.security import generate_secure_id, verify_session_owner
 
@@ -180,6 +180,11 @@ class JobManager:
             max_workers=settings.max_workers,
             thread_name_prefix="docmorph-worker",
         )
+        self.heavy_job_semaphore = threading.Semaphore(max(1, settings.max_concurrent_heavy_jobs))
+
+    def active_job_count(self) -> int:
+        with self._lock:
+            return sum(1 for rec in self._jobs.values() if rec.status in ACTIVE_JOB_STATUSES)
 
     def create_job(
         self,
@@ -190,19 +195,27 @@ class JobManager:
         source_size_bytes: int = 0,
         total_pages: int = 0,
     ) -> JobRecord:
-        job_id = generate_secure_id("job_")
-        work_dir = self.file_manager.create_scoped_dir(self.file_manager.jobs_dir, job_id)
-        record = JobRecord(
-            job_id=job_id,
-            session_owner=session_owner,
-            operation=operation,
-            work_dir=work_dir,
-            source_filename=source_filename,
-            source_size_bytes=source_size_bytes,
-            total_pages=total_pages,
-            timeout_seconds=float(self.settings.job_timeout_seconds),
-        )
         with self._lock:
+            queued_or_active = sum(
+                1 for rec in self._jobs.values() if rec.status in ACTIVE_JOB_STATUSES
+            )
+            if queued_or_active >= self.settings.max_queued_jobs:
+                raise ServiceBusyError(
+                    "The processing queue is currently full. Please retry shortly.",
+                    recovery_hint="Wait for an active job to finish and try again.",
+                )
+            job_id = generate_secure_id("job_")
+            work_dir = self.file_manager.create_scoped_dir(self.file_manager.jobs_dir, job_id)
+            record = JobRecord(
+                job_id=job_id,
+                session_owner=session_owner,
+                operation=operation,
+                work_dir=work_dir,
+                source_filename=source_filename,
+                source_size_bytes=source_size_bytes,
+                total_pages=total_pages,
+                timeout_seconds=float(self.settings.job_timeout_seconds),
+            )
             self._jobs[job_id] = record
         return record
 
@@ -211,7 +224,37 @@ class JobManager:
 
         def _runner() -> None:
             record.started_at = time.time()
+            # Every document-processing job shares heavy_job_semaphore so LibreOffice,
+            # Tesseract, pdf2docx, and large PDF renders never overlap past the cloud cap.
+            heavy_ops = {
+                "ocr-scanner",
+                "extract-text",
+                "convert-files",
+                "merge-pdf",
+                "split-pdf",
+                "remove-pages",
+                "compress-pdf",
+                "organize-pdf",
+                "extract-images",
+                "add-watermark",
+                "smart-replace",
+                "smart-date-replace",
+                "smart-page-numbers",
+                "smart-replace-workspace",
+            }
+            acquired_heavy = False
             try:
+                if record.operation in heavy_ops:
+                    wait_budget = min(
+                        float(record.timeout_seconds or self.settings.job_timeout_seconds),
+                        60.0,
+                    )
+                    acquired_heavy = self.heavy_job_semaphore.acquire(timeout=wait_budget)
+                    if not acquired_heavy:
+                        raise ServiceBusyError(
+                            "Server is busy handling another heavy document operation.",
+                            recovery_hint="Please wait a moment and try again.",
+                        )
                 record.check_cancelled()
                 record.update_progress(status=JobStatus.PROCESSING, stage="Processing document")
                 task_fn(record)
@@ -255,6 +298,9 @@ class JobManager:
                 record.recovery_hint = "Verify the input file is valid and try again."
                 record.finished_at = time.time()
                 record.status = JobStatus.FAILED
+            finally:
+                if acquired_heavy:
+                    self.heavy_job_semaphore.release()
 
         self.executor.submit(_runner)
         return record

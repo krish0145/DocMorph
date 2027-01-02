@@ -1,0 +1,44 @@
+# Git & metadata
+.git
+.github
+.gitignore
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Python caches & virtualenvs
+backend/.venv
+backend/**/__pycache__
+backend/**/*.py[cod]
+backend/.pytest_cache
+backend/.ruff_cache
+backend/tests
+backend/requirements-dev.txt
+
+# Node caches & builds
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# Temp / runtime files & user docs
+tmp
+temp
+uploads
+outputs
+*.pdf
+*.docx
+*.doc
+*.zip
+
+# Docs & dev artifacts not needed in runtime image
+docs
+scripts
+*.md
+!LICENSE
+!THIRD_PARTY_LICENSES.md
+setup.bat
+start.bat
+setup.sh
+start.sh

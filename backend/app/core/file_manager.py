@@ -35,8 +35,20 @@ class FileManager:
         usage = shutil.disk_usage(self.root)
         return int(usage.free)
 
+    def get_runtime_used_bytes(self) -> int:
+        """Return total bytes currently stored inside the managed runtime root."""
+        self.ensure_directories()
+        total = 0
+        for entry in self.root.rglob("*"):
+            try:
+                if entry.is_file():
+                    total += entry.stat().st_size
+            except OSError:
+                continue
+        return total
+
     def check_disk_space(self, required_bytes: int = 0) -> None:
-        """Raise InsufficientResourcesError if disk space drops below safety threshold."""
+        """Raise InsufficientResourcesError if disk space or cloud quota is exceeded."""
         free_bytes = self.get_free_disk_bytes()
         needed = required_bytes + self.settings.min_free_disk_bytes
         if free_bytes < needed:
@@ -45,6 +57,14 @@ class FileManager:
                 f"Insufficient temporary disk space ({free_mb} MB available).",
                 recovery_hint="Free up disk space and try again.",
             )
+        if self.settings.max_runtime_storage_bytes > 0:
+            used_bytes = self.get_runtime_used_bytes()
+            if (used_bytes + required_bytes) > self.settings.max_runtime_storage_bytes:
+                limit_mb = self.settings.max_runtime_storage_bytes // (1024 * 1024)
+                raise InsufficientResourcesError(
+                    f"Temporary server storage quota ({limit_mb} MB) is currently full.",
+                    recovery_hint="Wait a few minutes for expired files to clear and try again.",
+                )
 
     def create_scoped_dir(self, parent: Path, identifier: str) -> Path:
         """Create an isolated subdirectory inside parent with traversal protection."""

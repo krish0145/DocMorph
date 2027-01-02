@@ -24,14 +24,26 @@ export function BackendStatusStrip({ status }: { status: BackendStatusState }) {
           <div className="text-sm">
             <p className="font-semibold text-dm-primary">
               {status.loading
-                ? 'Checking local FastAPI backend…'
+                ? 'Checking DocMorph backend…'
                 : status.online
-                  ? `Backend API Online · v${status.health?.version}`
+                  ? `Backend API Online · v${status.health?.version}${
+                      status.capabilities?.deployment_mode === 'cloud'
+                        ? ' · Hosted Cloud Mode'
+                        : ''
+                    }`
                   : 'Backend API Offline'}
             </p>
             <p className="text-xs text-dm-muted">
               {status.online && status.capabilities
-                ? `Configured ceiling: ${formatBytes(status.capabilities.limits.max_file_size_bytes)}/file · ${status.capabilities.limits.max_pdf_pages.toLocaleString()} pages · ${formatBytes(status.health?.free_disk_bytes ?? 0)} free disk · In-memory job state`
+                ? `${
+                    status.capabilities.deployment_mode === 'cloud'
+                      ? 'Provisional cloud limits'
+                      : 'Configured ceiling'
+                  }: ${formatBytes(status.capabilities.limits.max_file_size_bytes)}/file · ${status.capabilities.limits.max_pdf_pages.toLocaleString()} pages${
+                    typeof status.health?.free_disk_bytes === 'number'
+                      ? ` · ${formatBytes(status.health.free_disk_bytes)} free disk`
+                      : ''
+                  } · In-memory job state`
                 : status.error || 'Connecting to /api/v1/health and /api/v1/capabilities'}
             </p>
           </div>

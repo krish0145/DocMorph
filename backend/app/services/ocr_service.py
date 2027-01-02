@@ -25,7 +25,7 @@ from app.core.document_store import DocumentRecord
 from app.core.exceptions import DependencyMissingError, ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
-from app.core.security import sanitize_filename
+from app.core.security import ensure_safe_pil_image, sanitize_filename
 from app.utils.dependencies import detect_dependencies, get_user_tessdata_dir
 from app.utils.page_ranges import parse_page_selection
 
@@ -47,9 +47,14 @@ def _configure_tesseract(settings: Settings) -> tuple[str, list[str], str]:
     candidates = [
         settings.tesseract_cmd,
         shutil.which("tesseract") or "",
-        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
-        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
     ]
+    if os.name == "nt":
+        candidates.extend(
+            [
+                r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+            ]
+        )
     cmd = next((p for p in candidates if p and Path(p).is_file()), "")
     if not cmd:
         raise DependencyMissingError("Tesseract OCR", "Tesseract executable not found.")
@@ -364,6 +369,7 @@ def ocr_scan_task(
                     stage=f"Recognizing image {idx} of {len(documents)} ({lang_arg})"
                 )
                 with Image.open(doc_rec.file_path) as im:
+                    ensure_safe_pil_image(im)
                     pil_img = ImageOps.exif_transpose(im).convert("RGB").copy()
                 _ocr_single_page(idx, pil_img, None, searchable_doc, texts, confs)
                 job.update_progress(processed_pages=idx)

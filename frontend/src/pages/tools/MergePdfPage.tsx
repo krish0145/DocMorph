@@ -24,6 +24,8 @@ export default function MergePdfPage() {
   const { job, reset: resetJob } = useJobMonitor(jobId);
 
   const maxMergeFiles = status.capabilities?.limits.max_merge_files ?? 50;
+  const maxCombinedBytes =
+    status.capabilities?.limits.max_combined_upload_bytes ?? 1024 * 1024 * 1024;
 
   const move = (index: number, delta: -1 | 1) => {
     setFiles((prev) => {
@@ -55,7 +57,7 @@ export default function MergePdfPage() {
   const handleMerge = async () => {
     setError(null);
     if (files.length < 2) {
-      setError('Upload at least 2 PDF files to merge.');
+      setError('Upload at least 2 files to merge.');
       return;
     }
     try {
@@ -74,7 +76,7 @@ export default function MergePdfPage() {
     <ToolPageShell tool={TOOL} maxFileBytes={status.capabilities?.limits.max_file_size_bytes}>
       <UploadZone
         accept=".pdf,.docx,.doc,.txt,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff"
-        formatsLabel="PDF, DOCX, DOC, TXT, MD, Images (up to 50 files)"
+        formatsLabel={`PDF, DOCX, DOC, TXT, MD, Images (up to ${maxMergeFiles} files · ${formatBytes(maxCombinedBytes)} total)`}
         multiple
         maxSizeBytes={status.capabilities?.limits.max_file_size_bytes}
         uploadedDocs={files}
@@ -92,7 +94,8 @@ export default function MergePdfPage() {
                 Merge Queue ({files.length} / {maxMergeFiles})
               </h2>
               <p className="text-xs text-dm-muted">
-                Total: {totalPages} pages · {formatBytes(totalBytes)}
+                Total: {totalPages} pages · {formatBytes(totalBytes)} /{' '}
+                {formatBytes(maxCombinedBytes)}
               </p>
             </div>
             <button

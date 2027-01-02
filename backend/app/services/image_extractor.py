@@ -17,7 +17,7 @@ from app.core.document_store import DocumentRecord
 from app.core.exceptions import ValidationError
 from app.core.format_manager import convert_with_libreoffice
 from app.core.job_manager import JobRecord, JobStatus
-from app.core.security import sanitize_filename
+from app.core.security import ensure_safe_pil_image, sanitize_filename
 from app.utils.page_ranges import parse_page_selection
 
 
@@ -111,6 +111,8 @@ def _extract_from_docx(
             w, h = 0, 0
             try:
                 with Image.open(io.BytesIO(raw)) as im:
+                    # Skip signed 32-bit mode-I rasters as defense-in-depth (CVE-2026-137940)
+                    ensure_safe_pil_image(im)
                     w, h = im.size
             except Exception:
                 continue

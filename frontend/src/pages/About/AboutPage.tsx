@@ -15,9 +15,19 @@ export default function AboutPage() {
         </h1>
         <p className="mt-3 text-base leading-relaxed text-dm-muted">
           DocMorph (<strong>Transform. Simplify. Empower.</strong>) is an open-source, privacy-focused
-          document-processing toolkit built to run locally without subscriptions, user accounts, or
-          paid APIs. Licensed under <strong>AGPL-3.0-or-later</strong> to stay compliant with
-          PyMuPDF and optional Ghostscript.
+          document-processing toolkit designed for local or self-hosted workflows without
+          subscriptions, user accounts, or paid APIs. Licensed under{' '}
+          <strong>AGPL-3.0-or-later</strong> to stay compliant with PyMuPDF and optional
+          Ghostscript (
+          <a
+            href={status.capabilities?.source_url || 'https://github.com/krish0145/DocMorph'}
+            target="_blank"
+            rel="noreferrer"
+            className="text-dm-accent underline"
+          >
+            Corresponding Source
+          </a>
+          ).
         </p>
       </div>
 

@@ -61,7 +61,7 @@ export function DocMorphLogo({ compact = false, className = '' }: DocMorphLogoPr
             Doc<span className="dm-gradient-text">Morph</span>
           </span>
           <span className="text-[10px] font-medium tracking-wider text-dm-muted uppercase">
-            Local Toolkit
+            Document Toolkit
           </span>
         </span>
       )}

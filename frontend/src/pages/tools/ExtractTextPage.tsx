@@ -116,7 +116,7 @@ export default function ExtractTextPage() {
               <p className="text-sm font-semibold text-dm-primary">Mode B — Text + OCR</p>
               <p className="mt-1 text-xs text-dm-muted">
                 {hasTesseract
-                  ? 'Runs local Tesseract OCR only on scanned/image pages (no duplicate text).'
+                  ? 'Runs Tesseract OCR only on scanned/image pages (no duplicate text).'
                   : 'Install Tesseract OCR to enable scanned-page OCR extraction.'}
               </p>
             </button>

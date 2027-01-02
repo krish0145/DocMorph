@@ -142,4 +142,84 @@
 - [x] Capture & visually verify 8 real synthetic screenshots in `docs/screenshots/` (`home-dark.png`, `home-light.png`, `mobile-view.png`, `smart-replace-workspace.png`, `ocr-scanner.png`, `remove-pages.png`, `live-preview.png`, `compression-result.png`) and embed them in `README.md` (`20/20` unique links valid)
 - [x] Update stale `"Phase 3C Live ·"` hero pill text to `"All 12 Tools Live · Local-First · Open Source (AGPL-3.0)"` and add `fonts-dejavu-core` to `backend-ci.yml`
 - [x] Final verification: **`pytest` (`65/65` passed)**, `ruff` (0 errors), frontend `tsc` + `build` (`7.28s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream non-reachable `CVE-2026-137940`)
-- [ ] **Owner approval:** Push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release
+- [x] **Owner approval:** Push to `https://github.com/krish0145/DocMorph`, create final `v1.0.0` tag & publish release
+
+## Phase 7 — Cloud Deployment (`feature/cloud-deployment`, ₹0 Render Free Target)
+### 7A — Cloud Deployment Readiness Audit
+- [x] Branch `feature/cloud-deployment` created cleanly without touching `v1.0.0`
+- [x] Audit all 12 tools, Windows/localhost refs, external deps, Render Free constraints, security, privacy, and AGPL-3.0 Section 13
+- [x] Write `CLOUD_DEPLOYMENT_PLAN.md`
+
+### 7B — Docker Configuration & Cloud Security Hardening
+- [x] Verify Pillow `CVE-2026-137940` directly against PyPI (`13.0.0` latest; `13.1.0` not yet released) & `pip-audit`/`npm audit`
+- [x] Implement `local` vs `cloud` config profiles (`20 MiB`/file, `50 MiB` merge, `10` files, `100` pages, `10` OCR pages, `1` worker, `15m` TTL, `250 MiB` storage cap, `3` queued jobs, `15` docs/session)
+- [x] Bounded chunk-body streaming, per-IP rate limiting (trusted-proxy aware), POSIX process-group cleanup, non-blocking preview/analyze routes, preview lock pruning, `Content-Disposition` sanitization, cloud HSTS/CSP
+- [x] Same-origin SPA serving in `main.py` (preserving local dev behavior) + deployment-mode-aware UI privacy & AGPL-3.0 Corresponding Source links
+- [x] Create multi-stage non-root `Dockerfile`, `.dockerignore`, and `render.yaml` (`plan: free`, `autoDeploy: false`)
+- [x] Add `backend/tests/test_phase7b_cloud_security.py` & verify **`pytest` (`72/72` passed)**, `ruff` (0 errors), `pip check`, `tsc` + `vite build` (`9.30s`)
+- [ ] **Blocked locally:** Docker 512 MB / 0.1 CPU container runtime test (Docker not installed on this Windows host)
+- [x] Create `CLOUD_SECURITY_REPORT.md` & update continuity docs
+
+### 7C — Constrained Docker Validation & Resource Hardening
+- [x] Audit & close `heavy_job_semaphore` coverage gap (all 14 job ops + 3 `.doc` analyze routes)
+- [x] Harden trusted-proxy IP resolution (`True-Client-IP`/`CF-Connecting-IP` + configurable `DOCMORPH_TRUSTED_PROXY_HOPS`)
+- [x] Audit transitive `ImageMath` usage across installed Python packages & document `CVE-2026-137940` honestly
+- [x] Create `scripts/cloud_smoke_test.py` (12 tools, security, concurrency, memory/OOM/orphan checks, synthetic fixtures only)
+- [x] Create `.github/workflows/cloud-validation.yml` (`--memory=512m --memory-swap=512m --cpus=0.1`)
+- [x] Verify locally (`73/73` pytest, Ruff, `pip check`, frontend build `7.11s`, YAML + AST checks) & write `CLOUD_VALIDATION_REPORT.md`
+- [x] Push `feature/cloud-deployment` to run Cloud Docker Validation #1 (11/12 tools passed; `174.1 MB / 512 MB` peak RAM)
+- [x] **Phase 7C.1:** Fix Remove Pages (`remaining_pages`) & Merge (`total_pages`) smoke-test mismatches, add real downloaded PDF content checks, add spoofed-XFF live rate-limit check, declare `DOCMORPH_TRUSTED_PROXY_HOPS="0"` (`73/73` pytest, Ruff, build `5.86s`)
+- [x] Cloud Docker Validation #2 passed **12/12 tools** (`startup: 12.03s`, `peak: 173.4 MiB / 512 MiB`, `OOMKilled: False`, `UID: 10001`)
+- [x] **Phase 7C.2:** Return explicit `404` for disabled `/docs`/`/redoc`/`/openapi.json` in SPA fallback, add `tini` PID 1 to `Dockerfile`, fix `_check_orphans` self-match + `chk_posix_killpg` zombie reaping check, verify `0`-byte temp cleanup across uploads/documents/jobs (`74/74` pytest, Ruff, build `6.01s`)
+- [x] Cloud Docker Validation #3 passed all infra, security, lifecycle & cleanup checks (`185.6 MiB / 512 MiB`, `OOMKilled: False`, `0` orphans, `0` zombies, `0 B` temp)
+- [x] **Phase 7C.3:** Accurate remaining-window `Retry-After`, dedicated bounded `job_status` bucket (`60/min`), adaptive polling & bounded `429` recovery in frontend (`api.ts`, `useJobMonitor.ts`) and `scripts/cloud_smoke_test.py` (`75/75` pytest, Ruff, build `6.64s`)
+- [x] Two independent constrained runs (**Validation #4 & #5** on `b7e2533`) passed 100% green under `512 MiB` / no extra swap / `0.1 CPU`
+
+### 7D — Render Free Deployment Preparation (Local Only)
+- [x] Record Validation #4 & #5 results in continuity & validation docs
+- [x] Add defense-in-depth `validate_tiff_safety()` rejecting signed 32-bit mode-`I` TIFFs (`CVE-2026-137940` interim mitigation; `13.0.0` still latest on PyPI)
+- [x] Add opt-in non-sensitive `GET /api/v1/diagnostics/proxy` (disabled by default; token-protected)
+- [x] Add optional restricted-preview access gate (`DOCMORPH_ACCESS_GATE_TOKEN`; `/api/v1/health` exempted)
+- [x] Update `render.yaml` (`branch: feature/cloud-deployment`, exact AGPL `DOCMORPH_SOURCE_URL`, `autoDeploy: false`) and write `RENDER_DEPLOYMENT_GUIDE.md`
+- [x] Verify full backend `pytest` (`78` tests), Ruff, `pip check`, frontend build, and `render.yaml` YAML check
+- [x] **Phase 7D.1:** Reproduce & fix Render internal health-check HTTP `400` (`_HealthExemptTrustedHostMiddleware` for exact `GET`/`HEAD /api/v1/health` only, keeping strict host checks on all other routes, plus smoke-test probe simulation; `79/79` pytest, Ruff, build)
+
+### 7E — Live Render Security Verification (`docmorph-992a.onrender.com`)
+- [x] All 12 tools passed manual online testing on Render Free (`512 MB RAM`, `0.1 CPU`)
+- [x] Verified `Secure; HttpOnly; SameSite=Lax` cookies, owner `200`, cross-session `GET`/`DELETE` `403`, cleanups `200`, post-cleanup `404`
+- [x] Verified `/docs`, `/redoc`, `/openapi.json`, and invalid diagnostic token all return `404`
+- [x] Verified proxy behavior (`true-client-ip`, `https`, `CF-Connecting-IP` spoof → Cloudflare 1000, `XFF` spoof hop count `3 → 4`)
+
+### 7F — Final Security Hardening Before Public Launch
+- [x] Harden `get_client_ip()` and `proxy_header_diagnostics()` to never trust client-controlled leftmost `X-Forwarded-For` (`trusted_proxy_hops=0` falls back conservatively to socket peer if edge headers are absent/malformed)
+- [x] Minimize cloud `GET /api/v1/health` to `{"status","app","version"}` while keeping full local-mode metadata & `HEAD` `200` (updated `BackendStatusStrip.tsx`, `types/api.ts`, `scripts/cloud_smoke_test.py`)
+- [x] Audit all 9 `Image.open` sites; add defense-in-depth mode-`I` skip to `image_extractor.py`; re-verify `pip-audit` (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`) and `npm audit` (`0` vulnerabilities)
+- [x] Add regression tests (`80/80` pytest passed, `ruff` clean, `pip check` clean, frontend `tsc` + `vite build` `7.41s`)
+- [x] Update `CLOUD_SECURITY_REPORT.md`, `RENDER_DEPLOYMENT_GUIDE.md`, `PROJECT_STATUS.md`, `TASKS.md`, `HANDOVER.md`, and `CHANGELOG.md`
+- [x] Cloud Docker Validation Run #6 (`42fefef`) & Run #7 (`f2785cc`) both completed `success`; temporary diagnostic env vars removed by owner
+
+### 7G — Final Proxy Security Fix
+- [x] Explicitly disable Uvicorn `ProxyHeadersMiddleware` via `--no-proxy-headers` in `Dockerfile` (removing `--proxy-headers --forwarded-allow-ips=*`)
+- [x] Add pure-ASGI `_ForwardedProtoMiddleware` (`main.py`) updating `scope["scheme"]` only (`http`/`https`) without mutating `scope["client"]`
+- [x] Add live `uvicorn --no-proxy-headers` integration test & `_ForwardedProtoMiddleware` unit test (`test_phase7b_cloud_security.py`) + no-edge XFF smoke test (`scripts/cloud_smoke_test.py`)
+- [x] Fix cloud-mode homepage `"zero cloud uploads"` copy (`HomePage.tsx`), stale `config.py` comment, and add `concurrency` (`cancel-in-progress: true`) to `cloud-validation.yml`
+- [x] Verify full backend **`pytest` (`82/82` passed in `100.16s`)**, `ruff` clean, `pip check` clean, YAML/syntax checks, frontend `tsc` + `vite build` (`6.00s`), `npm audit` (`0` vulns), `pip-audit` (`1` unpatched upstream `CVE-2026-137940`)
+- [x] Cloud Docker Validation Run #8 (`60a4051`) completed **`success`**
+
+### 7H — Final Pillow Security Remediation (`CVE-2026-137940`)
+- [x] Verify official PyPI, `GHSA-rr9w-vmjp-9cg9`, and `python-pillow/Pillow` Git tags (`13.0.0` remains latest; `fixed=null`)
+- [x] Scan `backend/app` and all installed third-party packages for `ImageMath`/`_imagingmath`/`lambda_eval` (**0 matches**)
+- [x] Add shared `ensure_safe_pil_image(im)` (`security.py`) across all untrusted `Image.open` paths (`file_converter.py`, `ocr_service.py`, `pdf_compressor.py`, `image_extractor.py`, `watermark_service.py`) + cloud `capabilities` note (`system.py`)
+- [x] Add 8 regression tests (`test_phase7h_pillow_security.py`); run full `pytest`, `ruff`, `pip check`, `pip-audit`, `npm audit`, and frontend build (`9.03s`)
+- [x] Push `1c4e70d` & confirm **Cloud Docker Validation Run #9** completed **`success`**
+- [x] Public Render Free deployment live at `https://docmorph-992a.onrender.com/` (access gate removed, all 12 tools live, minimized `/api/v1/health`, docs & diagnostics disabled, manual merge verified)
+
+### 7I — Final Public Launch & Project Closure
+- [x] Verify Git state (`feature/cloud-deployment`, `1c4e70d`), `v1.0.0` tag (`cbba88b`), Run #9 (`success`), and live `/api/v1/capabilities` & `/api/v1/health`
+- [x] Diagnose outdated AGPL Corresponding Source link (`https://github.com/krish0145/DocMorph/tree/4f8539c` lives in Render env var `DOCMORPH_SOURCE_URL`, not Git; `render.yaml` already points to `feature/cloud-deployment`)
+- [x] Update `README.md` with Live Demo link, hosted limits table, privacy warning, TTL deletion policy, Render Free cold-start limitation, and `90` tests / Phase 7H security summary
+- [x] Fix remaining misleading local-only copy & hardcoded merge limits (`DocMorphLogo.tsx`, `tools.ts`, `HomePage.tsx`, `OcrScannerPage.tsx`, `ExtractTextPage.tsx`, `CompressDocumentsPage.tsx`, `MergePdfPage.tsx`)
+- [x] Recheck `pip-audit` (`pillow 13.0.0`, `CVE-2026-137940`, `fix_versions: []`; 68 other packages clean) & `npm audit` (`0` vulnerabilities)
+- [x] Run full backend **`pytest` (`90/90` passed in `84.41s`)**, `ruff` clean, `pip check` clean, frontend `typecheck` + `build` (`6.32s`)
+- [ ] **Owner action required:** Update Render env var `DOCMORPH_SOURCE_URL` from `.../tree/4f8539c` to match the deployed revision (`https://github.com/krish0145/DocMorph/tree/1c4e70d` or `.../tree/feature/cloud-deployment`) for **AGPL-3.0 Section 13** compliance
+- [ ] **Owner approval:** Push Phase 7I commit to `origin/feature/cloud-deployment` (and decide separately whether to redeploy Render or merge to `main`, keeping `v1.0.0` untouched)

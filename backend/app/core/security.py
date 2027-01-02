@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 import secrets
+import signal
 import subprocess
 import unicodedata
 import zipfile
@@ -155,6 +158,66 @@ def validate_docx_archive_safety(
         ) from exc
 
 
+_BLOCKED_TIFF_MODES = {"I", "I;32", "I;32S", "I;32L", "I;32B", "I;32N", "I;32BS", "I;32NS"}
+
+
+def ensure_safe_pil_image(im: object) -> None:
+    """Reject signed 32-bit integer images as defense-in-depth (CVE-2026-137940).
+
+    Shared across upload validation and every untrusted Image.open decode site.
+    """
+    if getattr(im, "mode", None) in _BLOCKED_TIFF_MODES:
+        raise ValidationError(
+            "Signed 32-bit integer images are not supported for security reasons.",
+            code="UNSAFE_TIFF_FORMAT",
+            recovery_hint="Convert the image to standard 8-bit RGB, RGBA, or PNG.",
+        )
+    tags = getattr(im, "tag_v2", None)
+    if tags is not None:
+        bps = tags.get(258)  # BitsPerSample
+        sfmt = tags.get(339)  # SampleFormat (2 = signed two's complement integer)
+        bps_vals = bps if isinstance(bps, tuple) else (bps,)
+        sfmt_vals = sfmt if isinstance(sfmt, tuple) else (sfmt,)
+        has_32bit = any(isinstance(v, int) and v >= 32 for v in bps_vals)
+        has_signed_int = any(v == 2 for v in sfmt_vals)
+        if has_32bit and has_signed_int:
+            raise ValidationError(
+                "Signed 32-bit integer TIFF images are not supported for security reasons.",
+                code="UNSAFE_TIFF_FORMAT",
+                recovery_hint="Convert the TIFF to standard 8-bit RGB, RGBA, or PNG.",
+            )
+
+
+def validate_tiff_safety(file_path: Path, *, max_frames: int = 64) -> None:
+    """Defense-in-depth guard rejecting signed 32-bit mode-I TIFFs (CVE-2026-137940).
+
+    Inspects EVERY frame up to max_frames and rejects TIFFs exceeding max_frames
+    so unchecked trailing frames cannot bypass validation.
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(file_path) as im:
+            n_frames = int(getattr(im, "n_frames", 1) or 1)
+            if n_frames > max_frames:
+                raise ValidationError(
+                    f"Multi-page TIFF exceeds maximum supported frame count ({max_frames}).",
+                    code="TOO_MANY_TIFF_FRAMES",
+                    recovery_hint="Split the TIFF into smaller files or convert to PDF first.",
+                )
+            for idx in range(n_frames):
+                if n_frames > 1:
+                    im.seek(idx)
+                ensure_safe_pil_image(im)
+    except ValidationError:
+        raise
+    except Exception as exc:
+        raise ValidationError(
+            "The file is not a valid TIFF image.",
+            code="CORRUPTED_TIFF",
+        ) from exc
+
+
 def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     """Inspect magic bytes so spoofed extensions are rejected."""
     with file_path.open("rb") as handle:
@@ -192,6 +255,7 @@ def validate_file_signature(file_path: Path, expected_ext: str) -> None:
     elif expected_ext in {".tif", ".tiff"}:
         if not header.startswith((b"II*\x00", b"MM\x00*")):
             raise ValidationError("Invalid TIFF image signature.", code="INVALID_SIGNATURE")
+        validate_tiff_safety(file_path)
     elif expected_ext == ".webp":
         if not (header.startswith(b"RIFF") and header[8:12] == b"WEBP"):
             raise ValidationError("Invalid WEBP image signature.", code="INVALID_SIGNATURE")
@@ -208,13 +272,44 @@ def run_safe_subprocess(
     timeout: int = 120,
     cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Execute an external binary safely with no shell interpolation and strict timeout."""
-    return subprocess.run(
-        list(args),
+    """Execute an external binary safely with no shell interpolation and strict timeout.
+
+    On POSIX (Linux/macOS), spawns in a new process group so timed-out commands
+    (e.g., LibreOffice soffice -> soffice.bin) have their entire child tree killed.
+    """
+    cmd = list(args)
+    cwd_str = str(cwd) if cwd else None
+
+    if os.name == "nt":
+        return subprocess.run(
+            cmd,
+            shell=False,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=cwd_str,
+        )
+
+    proc = subprocess.Popen(
+        cmd,
         shell=False,
-        check=False,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout,
-        cwd=str(cwd) if cwd else None,
+        cwd=cwd_str,
+        start_new_session=True,
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            with contextlib.suppress(ProcessLookupError, OSError):
+                proc.kill()
+        stdout, stderr = proc.communicate()
+        raise subprocess.TimeoutExpired(cmd, timeout, output=stdout, stderr=stderr) from None
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
